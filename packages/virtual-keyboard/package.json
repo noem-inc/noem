@@ -76,7 +76,7 @@
     "@types/node": "^25.9.2",
     "@typescript-eslint/parser": "^8.0.0",
     "@vitest/coverage-v8": "catalog:",
-    "eslint": "^9.0.0",
+    "eslint": "^10.6.0",
     "eslint-plugin-lit": "^2.1.0",
     "eslint-plugin-lit-a11y": "^5.1.0",
     "eslint-plugin-wc": "^3.0.0",
