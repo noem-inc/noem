@@ -11,7 +11,7 @@ categories = ["cryptography", "os::windows-apis", "api-bindings"]
 crate-type = ["cdylib"]
 
 [dependencies]
-base64 = "0.22"
+base64 = "0.23"
 napi-derive = "3"
 serde_json = "1"
 thiserror = "2"
