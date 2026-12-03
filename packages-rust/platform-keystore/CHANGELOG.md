@@ -1,5 +1,11 @@
 # @noem/platform-keystore
 
+## 0.0.12
+
+### Patch Changes
+
+- e9706f7: Statically link the MSVC C runtime on Windows so the native addon no longer depends on VCRUNTIME140.dll or api-ms-win-crt-\*.dll
+
 ## 0.0.11
 
 ### Patch Changes
