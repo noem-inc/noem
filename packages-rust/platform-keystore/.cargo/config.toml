@@ -1,0 +1,7 @@
+# Statically link the MSVC C runtime so the .node addon has no dependency on
+# VCRUNTIME140.dll / api-ms-win-crt-*.dll (not guaranteed on end-user machines).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
