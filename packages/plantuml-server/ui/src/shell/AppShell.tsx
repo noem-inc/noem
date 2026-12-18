@@ -1,0 +1,58 @@
+import type { ComponentChildren } from 'preact';
+
+import { persistedSignal } from '../lib/persisted';
+import styles from './AppShell.module.css';
+import { ThemeToggle } from './ThemeToggle';
+
+const sidebarOpen = persistedSignal(
+  'sidebar-open',
+  true,
+  (v): v is boolean => typeof v === 'boolean',
+);
+
+interface AppShellProps {
+  sidebar: ComponentChildren;
+  children: ComponentChildren;
+}
+
+/** Header + collapsible sidebar + main area. */
+export function AppShell({ sidebar, children }: AppShellProps) {
+  const open = sidebarOpen.value;
+  return (
+    <div class={styles.shell} data-sidebar={open ? 'open' : 'closed'}>
+      <header class={styles.header}>
+        <button
+          type="button"
+          class={styles.iconButton}
+          aria-label={open ? 'Hide sidebar' : 'Show sidebar'}
+          aria-expanded={open}
+          aria-controls="sidebar"
+          title={open ? 'Hide sidebar' : 'Show sidebar'}
+          onClick={() => {
+            sidebarOpen.value = !open;
+          }}
+        >
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <rect
+              x="1.5"
+              y="2.5"
+              width="13"
+              height="11"
+              rx="1.5"
+              fill="none"
+              stroke="currentColor"
+            />
+            <path d="M6 3v10" stroke="currentColor" />
+          </svg>
+        </button>
+        <h1 class={styles.title}>PlantUML</h1>
+        <div class={styles.spacer} />
+        <ThemeToggle />
+      </header>
+      <aside id="sidebar" class={styles.sidebar} hidden={!open}>
+        {sidebar}
+      </aside>
+      <main class={styles.main}>{children}</main>
+    </div>
+  );
+}
