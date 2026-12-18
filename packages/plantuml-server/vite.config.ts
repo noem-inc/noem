@@ -1,0 +1,15 @@
+import { fileURLToPath } from 'node:url';
+
+import preact from '@preact/preset-vite';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  root: fileURLToPath(new URL('./ui', import.meta.url)),
+  // Relative asset URLs so the build works from any static host / sub-path.
+  base: './',
+  plugins: [preact()],
+  build: {
+    outDir: fileURLToPath(new URL('./dist/ui', import.meta.url)),
+    emptyOutDir: true,
+  },
+});

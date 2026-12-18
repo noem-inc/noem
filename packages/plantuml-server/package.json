@@ -41,11 +41,15 @@
     "provenance": true
   },
   "scripts": {
-    "build": "tsup",
-    "dev": "tsup --watch",
+    "build": "pnpm run build:cli && pnpm run build:ui",
+    "build:cli": "tsup",
+    "build:ui": "vite build",
+    "dev": "pnpm run dev:ui",
+    "dev:cli": "tsup --watch",
+    "dev:ui": "vite",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
-    "lint": "biome check . && tsc --noEmit -p tsconfig.json",
+    "lint": "biome check . && tsc --noEmit -p tsconfig.json && tsc -p ui/tsconfig.json",
     "lint:fix": "biome check --write .",
     "clean": "rm -rf dist .turbo"
   },
