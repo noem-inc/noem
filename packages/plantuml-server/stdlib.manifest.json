@@ -1,0 +1,24 @@
+{
+  "plantumlVersion": "1.2026.10",
+  "source": "https://raw.githubusercontent.com/plantuml/plantuml/bab3a84b8fc774bead322f1b1eb381a3298062ee/js-plantuml/",
+  "files": {
+    "adaml.min.js": "sha256-kHrLIBkxIHVWgWSb9zCWebKu1dOIuujWmK/vAkgkhWI=",
+    "archimate.min.js": "sha256-cUdNSeXAy/pH1fQcP8dlb2cVrLQxZ4lX2OhOIFZKElY=",
+    "awslib.min.js": "sha256-thhNrpCAfGhjp7Un/MK8wuTb+bYuYWHdgaYlzgt4wU4=",
+    "awslib14.min.js": "sha256-tjkfh6fvt/WaksHsB9LMfoXeGQ4b/SFVln5K+791Jcc=",
+    "azure.min.js": "sha256-qh/8YVAWdRWd7dZ48D+wpKS/oYArfdMb4xlFQ++Kz/0=",
+    "c4.min.js": "sha256-RVupQe+1sb7Y3jPdL1XbU8e+Def4aqvgS8vD0QJAUec=",
+    "classy-c4.min.js": "sha256-WPwMAt1mVXuqBUWizGzhuubGZyIed97jJwUevJrDC1M=",
+    "classy.min.js": "sha256-c0zcTFFux4y7iVVlA30+69+GnZDEAbQw1BrQtKKx848=",
+    "cloudinsight.min.js": "sha256-sU9qYz1xMUc687rstXKpIxd1w0iHa1jsRDkSOeRR4/8=",
+    "cloudogu.min.js": "sha256-zDsrNkD9EiYW8IJuHqAbxAstAFD+F0hJuO8qmGRut0s=",
+    "domainstory.min.js": "sha256-FIkPeP42olNxwPR/lRGvNLngO9puURMxEWTBrvDen5A=",
+    "edgy.min.js": "sha256-PHhjVgWaN9BKNUv25FHJTFsdszdKFTGjPBdKAH7yN8M=",
+    "eip.min.js": "sha256-GwdaRsQlw/g+SqbJ6YDK4RfApPdy2wWZSYpL51QKF3Q=",
+    "elastic.min.js": "sha256-GFZ7iP17mFbMmNQRL8CycPLo1HouVikcPP4ycpwUBJk=",
+    "gcp.min.js": "sha256-OqUftZVLsj3xM20Tt78kFVwC3+4ZgzxfzHlbbT5NM3M=",
+    "k8s.min.js": "sha256-rn80vRKFWYZwHQGQ8tHLmoLHH4LMw7+FXgE8UHTf6JE=",
+    "kubernetes.min.js": "sha256-X5AaArM5jSpph68y3xBsl+zGzkSbjOeJQAdrL0woObU=",
+    "osa2.min.js": "sha256-4BM2/MHowwtVQOgg8Qo8tMr4+VqYP/ZYXYa87+PCcvQ="
+  }
+}

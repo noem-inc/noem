@@ -18,16 +18,40 @@ const bundles: Record<string, () => Promise<unknown>> = {
   'openiconic.js': () => import('@plantuml/core/openiconic.js'),
 };
 
+// Standard-library packs (`!include <C4/...>`), vendored by
+// scripts/fetch-stdlib.mts. Only their hashed URLs are bundled here; a pack is
+// downloaded the first time a diagram includes it.
+const stdlibPacks = Object.fromEntries(
+  Object.entries(
+    import.meta.glob<string>('../../../vendor/stdlib/*.min.js', {
+      query: '?url',
+      import: 'default',
+      eager: true,
+    }),
+  ).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1), url]),
+);
+
+function loadScript(src: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = src;
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error(`failed to load ${src}`));
+    document.head.append(script);
+  });
+}
+
 g.PLANTUML_STDLIB_LOADER = (
   url: string,
   ok: () => void,
   err: (message: string) => void,
 ): void => {
-  const name = url.split('/').pop() ?? url;
-  const load = bundles[name];
+  const name = url.slice(url.lastIndexOf('/') + 1);
+  const pack = stdlibPacks[name];
+  const load = bundles[name] ?? (pack ? () => loadScript(pack) : undefined);
   if (!load) {
-    // Standard-library packs (c4.min.js, ...) are not in the npm package.
-    err(`PlantUML library bundle "${name}" is not available`);
+    err(`PlantUML library "${name.replace(/\.min\.js$/, '')}" is not bundled`);
     return;
   }
   load().then(

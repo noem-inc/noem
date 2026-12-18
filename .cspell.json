@@ -34,7 +34,19 @@
     "realpath",
     "stdlib",
     "skinparam",
-    "beforeunload"
+    "beforeunload",
+    "adaml",
+    "archimate",
+    "awslib",
+    "cloudinsight",
+    "cloudogu",
+    "domainstory",
+    "enduml",
+    "graphviz",
+    "openiconic",
+    "sandboxed",
+    "startuml",
+    "tupadr"
   ],
   "ignorePaths": [
     "*.rs",
