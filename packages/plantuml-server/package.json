@@ -1,0 +1,76 @@
+{
+  "name": "@noem/plantuml-server",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Local PlantUML workbench: browse, filter, edit and live-preview the PlantUML diagrams under a directory.",
+  "keywords": [
+    "plantuml",
+    "uml",
+    "diagrams",
+    "editor",
+    "preview",
+    "cli",
+    "server",
+    "typescript",
+    "node"
+  ],
+  "homepage": "https://github.com/noem-inc/noem/tree/main/packages/plantuml-server#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/noem-inc/noem.git",
+    "directory": "packages/plantuml-server"
+  },
+  "bugs": {
+    "url": "https://github.com/noem-inc/noem/issues"
+  },
+  "author": {
+    "name": "Noem Inc.",
+    "url": "https://www.noem.io/"
+  },
+  "type": "module",
+  "bin": {
+    "noem-plantuml": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "LICENSE-APACHE",
+    "LICENSE-MIT"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "test": "vitest run --passWithNoTests",
+    "test:watch": "vitest",
+    "lint": "biome check . && tsc --noEmit -p tsconfig.json",
+    "lint:fix": "biome check --write .",
+    "clean": "rm -rf dist .turbo"
+  },
+  "license": "MIT OR Apache-2.0",
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
+    "@hono/node-server": "^2.1.11",
+    "@plantuml/core": "^1.2026.10",
+    "@preact/preset-vite": "^2.10.6",
+    "@preact/signals": "^2.12.0",
+    "@types/node": "^25.9.1",
+    "@vitest/coverage-v8": "catalog:",
+    "@viz-js/viz": "^3.32.0",
+    "codemirror": "^6.0.2",
+    "hono": "^5.0.2",
+    "preact": "^11.3.0",
+    "tsup": "catalog:",
+    "typescript": "catalog:",
+    "vite": "^8.0.16",
+    "vitest": "catalog:"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

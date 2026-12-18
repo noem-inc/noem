@@ -28,7 +28,13 @@
     "dtolnay",
     "taiki",
     "repr",
-    "napi"
+    "napi",
+    "plantuml",
+    "puml",
+    "realpath",
+    "stdlib",
+    "skinparam",
+    "beforeunload"
   ],
   "ignorePaths": [
     "*.rs",
