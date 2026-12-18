@@ -24,6 +24,19 @@
   padding: var(--space-4);
 }
 
-.canvas[data-stale="true"] {
+/* Diagrams always render light; in dark mode they sit on a light card. */
+.paper {
+  display: inline-block;
+  border-radius: var(--radius);
+  background: var(--paper-bg);
+  box-shadow: var(--paper-shadow);
+  color-scheme: light;
+}
+
+.paper > svg {
+  display: block;
+}
+
+.paper[data-stale="true"] {
   opacity: 0.45;
 }

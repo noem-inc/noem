@@ -1,7 +1,6 @@
-import { effect, signal } from '@preact/signals';
+import { signal } from '@preact/signals';
 
 import { Renderer } from './render/client';
-import { theme } from './theme';
 
 // Temporary single-document state (Phase 1 PoC). 2c reworks render status,
 // 2d replaces the single document with drafts / server files.
@@ -26,7 +25,10 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 
 async function update(text: string): Promise<void> {
   status.value = { kind: 'rendering' };
-  const result = await renderer.render(text, { dark: theme.peek() === 'dark' });
+  // Always light: the engine's `dark` option only flips PlantUML defaults, so
+  // libraries / skinparams with explicit colors (AWS, C4, themes) end up with
+  // white text on white boxes. Dark UI shows the diagram on a light card.
+  const result = await renderer.render(text);
   if (!result) {
     return; // superseded by a newer edit
   }
@@ -44,9 +46,4 @@ export function setSource(text: string): void {
   timer = setTimeout(() => void update(text), 300);
 }
 
-// Initial render, and an immediate re-render whenever the theme flips.
-effect(() => {
-  theme.value;
-  clearTimeout(timer);
-  void update(source.peek());
-});
+void update(source.value);

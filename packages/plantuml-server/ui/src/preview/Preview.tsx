@@ -21,11 +21,15 @@ export function Preview() {
   return (
     <section class={styles.preview} aria-label="Diagram preview">
       <StatusBar />
-      <div
-        class={styles.canvas}
-        data-stale={status.value.kind === 'error'}
-        dangerouslySetInnerHTML={{ __html: svg.value }}
-      />
+      <div class={styles.canvas}>
+        {svg.value && (
+          <div
+            class={styles.paper}
+            data-stale={status.value.kind === 'error'}
+            dangerouslySetInnerHTML={{ __html: svg.value }}
+          />
+        )}
+      </div>
     </section>
   );
 }

@@ -141,6 +141,56 @@ if (pin) {
   );
 }
 
+/**
+ * vendor/stdlib/index.json: include name -> file paths, for editor
+ * autocompletion. Packs register files as `PLANTUML_STDLIB.<ns>["<path>"]=`;
+ * alias packs (awslib -> awslib14) carry `link:"<target>"` in their INFO and
+ * are listed under the alias name instead of the target.
+ */
+function writeIncludeIndex(): void {
+  const KEY = String.raw`(?:\.([\w$]+)|\["([^"]+)"\])`;
+  const fileRe = new RegExp(`PLANTUML_STDLIB${KEY}${KEY}=`, 'g');
+  const linkRe = new RegExp(
+    String.raw`PLANTUML_STDLIB_INFO${KEY}=\{[^}]*?link:"([^"]+)"`,
+    'g',
+  );
+  const files = new Map<string, Set<string>>();
+  const aliases = new Map<string, string>();
+  for (const name of Object.keys(manifest.files)) {
+    const text = readFileSync(join(outDir, name), 'utf8');
+    for (const m of text.matchAll(linkRe)) {
+      aliases.set((m[1] ?? m[2]) as string, m[3] as string);
+    }
+    for (const m of text.matchAll(fileRe)) {
+      const ns = (m[1] ?? m[2]) as string;
+      const path = (m[3] ?? m[4]) as string;
+      if (path.startsWith('_')) {
+        continue; // _examples_ and other internals
+      }
+      let set = files.get(ns);
+      if (!set) {
+        set = new Set();
+        files.set(ns, set);
+      }
+      set.add(path);
+    }
+  }
+  const aliasTargets = new Set(aliases.values());
+  const libs: Record<string, string[]> = {};
+  for (const [ns, set] of [...files].sort(([a], [b]) => a.localeCompare(b))) {
+    if (!aliasTargets.has(ns)) {
+      libs[ns] = [...set].sort();
+    }
+  }
+  for (const [alias, target] of aliases) {
+    const set = files.get(target);
+    if (set) {
+      libs[alias] = [...set].sort();
+    }
+  }
+  writeFileSync(join(outDir, 'index.json'), `${JSON.stringify({ libs })}\n`);
+}
+
 mkdirSync(outDir, { recursive: true });
 
 let fetched = 0;
@@ -161,6 +211,8 @@ for (const [name, expected] of Object.entries(manifest.files)) {
   writeFileSync(join(outDir, name), data);
   fetched++;
 }
+
+writeIncludeIndex();
 
 if (pin) {
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
