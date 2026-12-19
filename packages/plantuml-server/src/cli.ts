@@ -1,5 +1,8 @@
 #!/usr/bin/env node
+import { fileURLToPath } from 'node:url';
+
 import { HELP, parseCli, UsageError } from './options.js';
+import { StartError, startServer } from './server.js';
 
 declare const __VERSION__: string;
 
@@ -24,12 +27,28 @@ async function main(): Promise<number> {
     case 'version':
       process.stdout.write(`${__VERSION__}\n`);
       return 0;
-    case 'serve':
-      // Phase 3b: start the Hono server.
-      process.stdout.write(
-        `${JSON.stringify(command.options, null, 2)}\n(server not implemented yet)\n`,
-      );
+    case 'serve': {
+      // dist/cli.js -> dist/ui (the Vite build sits next to the CLI bundle).
+      const uiDir = fileURLToPath(new URL('./ui/', import.meta.url));
+      try {
+        const server = await startServer({
+          ...command.options,
+          uiDir,
+          version: __VERSION__,
+        });
+        // Phase 3d: banner, non-loopback warning, graceful shutdown, --open.
+        process.stdout.write(
+          `noem-plantuml ${__VERSION__}\n  Diagrams: ${command.options.rootDir}\n  Open:     ${server.url}\n`,
+        );
+      } catch (error) {
+        if (error instanceof StartError) {
+          process.stderr.write(`noem-plantuml: ${error.message}\n`);
+          return 1;
+        }
+        throw error;
+      }
       return 0;
+    }
   }
 }
 
