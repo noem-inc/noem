@@ -1,0 +1,26 @@
+.split {
+  display: grid;
+  height: 100%;
+  min-height: 0;
+}
+
+.pane {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.handle {
+  position: relative;
+  cursor: col-resize;
+  background: var(--border);
+  background-clip: content-box;
+  padding: 0 2px;
+  touch-action: none;
+}
+
+.handle:hover,
+.handle:focus-visible {
+  background-color: var(--accent);
+  padding: 0 1px;
+}

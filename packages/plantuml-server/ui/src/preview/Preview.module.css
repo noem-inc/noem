@@ -1,0 +1,159 @@
+/* Flex column, not a grid: the error banner is optional, and with a
+   3-row grid the canvas would slide into an auto-sized row without it. Its
+   size must come from the layout, never from the diagram, or "fit" zoom
+   and canvas size feed each other. */
+.preview {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--preview-bg);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-subtle);
+  font-size: var(--font-size-small);
+}
+
+.status {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.statusError {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.button {
+  min-width: 26px;
+  height: 24px;
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: var(--font-size-small);
+}
+
+.button:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.button[aria-pressed="true"] {
+  border-color: var(--border);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.zoomValue {
+  min-width: 40px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+
+.banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: var(--font-size-small);
+}
+
+.bannerText {
+  flex: 1;
+  min-width: 0;
+}
+
+.bannerMessage {
+  display: block;
+  margin-top: 2px;
+  color: var(--fg);
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.bannerButton {
+  flex: none;
+  padding: 2px var(--space-2);
+  border: 1px solid currentColor;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font-size: var(--font-size-small);
+}
+
+.bannerButton:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.canvas {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+  cursor: grab;
+}
+
+.canvas[data-panning="true"] {
+  cursor: grabbing;
+}
+
+.canvas a {
+  cursor: pointer;
+}
+
+/* Diagrams always render light; in dark mode they sit on a light card. */
+.paper {
+  display: inline-block;
+  border-radius: var(--radius);
+  background: var(--paper-bg);
+  box-shadow: var(--paper-shadow);
+  color-scheme: light;
+}
+
+.paper > svg {
+  display: block;
+}
+
+.paper[data-stale="true"] {
+  opacity: 0.45;
+  transition: opacity 0.15s;
+}

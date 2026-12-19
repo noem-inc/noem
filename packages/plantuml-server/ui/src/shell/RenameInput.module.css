@@ -1,0 +1,32 @@
+.wrapper {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.wrapper > input {
+  width: 100%;
+}
+
+.wrapper > input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+/* Below the input, over the content that follows. */
+.error {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  z-index: 10;
+  max-width: 280px;
+  padding: 4px var(--space-2);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.15);
+  color: var(--danger);
+  font-size: var(--font-size-small);
+  font-weight: 400;
+  white-space: normal;
+}

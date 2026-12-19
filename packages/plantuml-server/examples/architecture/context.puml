@@ -1,0 +1,11 @@
+@startuml context
+!include <C4/C4_Context>
+!include ../shared/style.iuml
+
+Person(user, "Customer", "Buys things")
+System(shop, "Shop", "Online store")
+System_Ext(pay, "Payments", "Card processor")
+
+Rel(user, shop, "Orders from")
+Rel(shop, pay, "Charges cards with")
+@enduml

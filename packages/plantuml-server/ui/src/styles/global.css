@@ -1,0 +1,148 @@
+/* Design tokens. Light is the default; dark overrides via data-theme, which
+   index.html sets before first paint and src/theme.ts keeps in sync. */
+:root {
+  color-scheme: light;
+
+  --font-ui:
+    system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-mono:
+    ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --font-size: 13px;
+  --font-size-small: 12px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+
+  --radius: 6px;
+  --header-height: 40px;
+  --sidebar-width: 260px;
+  --handle-size: 6px;
+
+  --bg: #ffffff;
+  --bg-subtle: #f6f7f9;
+  --bg-muted: #eceef2;
+  --bg-hover: #e3e6eb;
+  --fg: #1d2129;
+  --fg-muted: #5c6370;
+  --border: #d9dde3;
+  --accent: #2f6feb;
+  --accent-fg: #ffffff;
+  --focus-ring: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+  --danger: #c62828;
+  --danger-bg: #fdecec;
+  --preview-bg: #ffffff;
+  --paper-bg: #ffffff;
+  --paper-shadow: none;
+
+  /* Translucent: CodeMirror draws the selection *behind* the lines, so an
+     opaque active line would hide a selection on the cursor's line. Same
+     look as before on --bg (#f3f5f8 / #1c1f26). */
+  --editor-active-line: rgb(55 88 138 / 0.06);
+  --editor-selection: #cfe0ff;
+  --editor-match: #d6e4ff;
+  --editor-search: #fff1b8;
+  --editor-search-border: #e2c044;
+  --editor-error-line: #fdecec;
+
+  --syn-comment: #8c8fa1;
+  --syn-directive: #d20f39;
+  --syn-keyword: #8839ef;
+  --syn-string: #40a02b;
+  --syn-stereotype: #179299;
+  --syn-link: #1e66f5;
+  --syn-color: #df8e1d;
+  --syn-operator: #1e66f5;
+  --syn-variable: #ea76cb;
+  --syn-number: #fe640b;
+  --syn-property: #7287fd;
+  --syn-function: #209fb5;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #16181d;
+  --bg-subtle: #1c1f25;
+  --bg-muted: #252932;
+  --bg-hover: #2e333d;
+  --fg: #dde1e8;
+  --fg-muted: #9aa2b1;
+  --border: #323844;
+  --accent: #5b8def;
+  --accent-fg: #0d1117;
+  --danger: #f26d6d;
+  --danger-bg: #3a1d1f;
+  --preview-bg: #1b1e24;
+  --paper-bg: #ffffff;
+  --paper-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.06), 0 4px 16px rgb(0 0 0 / 0.4);
+
+  --editor-active-line: rgb(142 164 209 / 0.05);
+  --editor-selection: #2d3f63;
+  --editor-match: #2f3b55;
+  --editor-search: #4a4122;
+  --editor-search-border: #8a7a3a;
+  --editor-error-line: #3a1d1f;
+
+  --syn-comment: #7f849c;
+  --syn-directive: #f38ba8;
+  --syn-keyword: #cba6f7;
+  --syn-string: #a6e3a1;
+  --syn-stereotype: #94e2d5;
+  --syn-link: #89b4fa;
+  --syn-color: #f9e2af;
+  --syn-operator: #89b4fa;
+  --syn-variable: #f5c2e7;
+  --syn-number: #fab387;
+  --syn-property: #b4befe;
+  --syn-function: #89dceb;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font-ui);
+  font-size: var(--font-size);
+  line-height: 1.4;
+  color: var(--fg);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Applied to <body> while a split-pane handle is dragged. The extra type
+   selector outranks single-class component rules (e.g. cursor: pointer). */
+body.is-resizing,
+body.is-resizing * {
+  cursor: col-resize;
+  user-select: none;
+}

@@ -1,0 +1,255 @@
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  height: 100%;
+  min-height: 0;
+  padding: var(--space-3) var(--space-2) 0;
+}
+
+/* The list scrolls; header and filter stay put. */
+.scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: var(--space-3);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-1);
+}
+
+.heading {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+}
+
+.newButton {
+  padding: 2px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-size: var(--font-size-small);
+}
+
+.newButton:hover {
+  background: var(--bg-hover);
+}
+
+.hint {
+  margin: 0;
+  padding: 0 var(--space-1);
+  font-size: var(--font-size-small);
+  color: var(--fg-muted);
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-right: var(--space-1);
+}
+
+.textButton {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: var(--font-size-small);
+}
+
+.textButton:hover:not(:disabled) {
+  color: var(--fg);
+  text-decoration: underline;
+}
+
+.textButton:disabled {
+  opacity: 0.5;
+}
+
+.filter {
+  width: 100%;
+  padding: 4px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius);
+}
+
+.item:hover,
+.item:focus-within {
+  background: var(--bg-hover);
+}
+
+.item[data-active="true"] {
+  background: var(--bg-muted);
+}
+
+/* Filter result Enter would open. */
+.item[data-highlighted="true"] {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 4px var(--space-2) 4px
+    calc(var(--space-2) + var(--depth, 0) * 14px + var(--tree-gutter, 0px));
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius);
+}
+
+.name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* .iuml fragments: secondary. */
+.item[data-kind="include"] .name {
+  color: var(--fg-muted);
+}
+
+.item[data-active="true"] .name {
+  font-weight: 600;
+}
+
+.dirty {
+  color: var(--accent);
+}
+
+.sub {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+
+.ext {
+  color: var(--fg-muted);
+}
+
+.tag {
+  margin-left: var(--space-1);
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  font-size: 10px;
+  vertical-align: 1px;
+  color: var(--fg-muted);
+}
+
+/* --- Folder tree ---------------------------------------------------------- */
+
+/* Files in the tree line up with folder names (after the chevron). */
+.scroll:has(.folderRow) {
+  --tree-gutter: 14px;
+}
+
+.folder {
+  list-style: none;
+}
+
+.folderRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 4px var(--space-2) 4px calc(var(--space-2) + var(--depth, 0) * 14px);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.folderRow:hover {
+  background: var(--bg-hover);
+}
+
+.chevron {
+  display: inline-block;
+  width: 10px;
+  color: var(--fg-muted);
+}
+
+.chevron[data-open="true"] {
+  transform: rotate(90deg);
+}
+
+.folderName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+
+.count {
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+
+.actions {
+  display: none;
+  gap: 2px;
+  padding-right: var(--space-1);
+}
+
+.item:hover .actions,
+.item:focus-within .actions {
+  display: inline-flex;
+}
+
+.action {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg-muted);
+}
+
+.action:hover {
+  background: var(--bg-muted);
+  color: var(--fg);
+}
+
+.renameInput {
+  width: 100%;
+  margin: 2px;
+  padding: 4px var(--space-2);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
