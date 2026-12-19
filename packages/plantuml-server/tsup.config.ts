@@ -10,7 +10,7 @@ export default defineConfig({
   entry: ['src/cli.ts'],
   format: ['esm'],
   platform: 'node',
-  target: 'node20',
+  target: 'node22',
   treeshake: true,
   // Inlined so the CLI does not read package.json at runtime.
   define: { __VERSION__: JSON.stringify(version) },
