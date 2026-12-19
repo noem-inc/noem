@@ -5,8 +5,7 @@ directory, and it serves a localhost UI that lists every PlantUML diagram
 found under that directory (recursively). Pick a diagram to open a split pane:
 PlantUML source on the left, rendered diagram on the right.
 
-> Status: work in progress. The server starts and serves the UI; the diagram
-> list and file editing land in the next phases.
+> Status: work in progress (packaging and polish still to come).
 
 ## Usage
 
@@ -23,6 +22,27 @@ noem-plantuml --root-dir "$HOME/diagrams" --open
 | `-o, --open` | off | Open the UI in the default browser (`BROWSER` overrides; `BROWSER=none` disables) |
 
 Ctrl+C stops the server (twice to force).
+
+### Files and live updates
+
+- Lists `.puml`, `.plantuml`, `.pu`, `.wsd` and `.iuml` files (`.iuml` are
+  tagged as includes); dot-files, dot-folders and `node_modules` are
+  skipped.
+- Saving writes the file in place (no autosave; Cmd/Ctrl+S). A save never
+  overwrites a version it has not seen: if the file changed on disk, you
+  choose to reload, overwrite or keep editing. Delete moves files to the
+  OS trash.
+- Local `!include` paths are relative to the including file and must stay
+  inside the root directory.
+- The server watches the root directory: the list follows changes made by
+  other programs, an open file without unsaved edits reloads in place, one
+  with unsaved edits shows a banner, and diagrams re-render when a file
+  they include changes. "Disconnected" in the header means the server is
+  not responding.
+- Changes inside symlinked folders are not watched; they show after a page
+  reload. On Linux, very large trees can exceed the system's inotify
+  limits: the server then prints a warning and the UI works without live
+  updates.
 
 ### Security
 

@@ -58,7 +58,8 @@
     "textareas",
     "trackpad",
     "trashinfo",
-    "rescan"
+    "rescan",
+    "inotify"
   ],
   "ignorePaths": [
     "*.rs",
