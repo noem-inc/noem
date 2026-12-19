@@ -57,7 +57,8 @@
     "skinparams",
     "textareas",
     "trackpad",
-    "trashinfo"
+    "trashinfo",
+    "rescan"
   ],
   "ignorePaths": [
     "*.rs",
