@@ -4,7 +4,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { type Context, Hono } from 'hono';
 
 import { bodyLimit } from 'hono/body-limit';
-
+import type { EventHub } from './events.js';
 import {
   createTextFile,
   FileError,
@@ -25,6 +25,8 @@ export interface AppOptions {
   version: string;
   /** Extra Host header names to accept (see security.ts). */
   allowedHosts: readonly string[];
+  /** Live updates for GET /api/events; omitted = 404 (UI copes). */
+  events?: EventHub;
 }
 
 /** Response body of GET /api/health; the UI uses it to detect server mode. */
@@ -71,6 +73,7 @@ export function createApp({
   uiDir,
   version,
   allowedHosts,
+  events,
 }: AppOptions): Hono {
   const app = new Hono();
   // Order matters: headers wrap everything, the host check runs first.
@@ -89,6 +92,9 @@ export function createApp({
     c.json<HealthResponse>({ mode: 'server', root: rootDir, version }),
   );
   api.get('/diagrams', async (c) => c.json(await scanRoot(rootDir)));
+  if (events) {
+    api.get('/events', (c) => events.handle(c));
+  }
 
   // /api/files/<path>: raw text + ETag (also serves `!include` targets).
   api.get('/files/*', async (c) => {

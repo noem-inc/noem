@@ -75,6 +75,10 @@ async function main(): Promise<number> {
           ...command.options,
           uiDir,
           version: __VERSION__,
+          onWarning: (message) => {
+            const err = process.stderr;
+            err.write(`${yellow(err, '  Warning:')} ${message}\n`);
+          },
         });
         handleShutdown(server.close);
         printBanner(command.options, server);

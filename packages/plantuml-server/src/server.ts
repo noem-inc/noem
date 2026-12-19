@@ -5,7 +5,9 @@ import { join } from 'node:path';
 import { createAdaptorServer } from '@hono/node-server';
 
 import { createApp } from './app.js';
+import { createEventHub } from './events.js';
 import type { ServerOptions } from './options.js';
+import { createRootWatcher } from './watch.js';
 
 export interface RunningServer {
   /** Base URL the UI is reachable at (loopback name when bound to all). */
@@ -17,6 +19,8 @@ export interface RunningServer {
 export interface StartOptions extends ServerOptions {
   uiDir: string;
   version: string;
+  /** Non-fatal problems after start-up (e.g. file watching failed). */
+  onWarning?: (message: string) => void;
 }
 
 /** Thrown for start-up problems worth a one-line message (no stack). */
@@ -43,7 +47,15 @@ export async function startServer(
       `UI build not found in ${options.uiDir}. Run "pnpm build" in packages/plantuml-server first.`,
     );
   }
-  const app = createApp({ ...options, uiDir: devMode ? null : options.uiDir });
+  const watcher = createRootWatcher(options.rootDir, {
+    onWarning: options.onWarning,
+  });
+  const events = createEventHub(watcher);
+  const app = createApp({
+    ...options,
+    uiDir: devMode ? null : options.uiDir,
+    events,
+  });
   const server = createAdaptorServer({ fetch: app.fetch });
 
   await new Promise<void>((resolve, reject) => {
@@ -80,6 +92,9 @@ export async function startServer(
     port,
     close: () =>
       new Promise<void>((resolve, reject) => {
+        // Open event streams would otherwise keep close() waiting.
+        events.close();
+        watcher.close();
         server.close((error) => (error ? reject(error) : resolve()));
         // Keep-alive sockets would otherwise hold close() open.
         if ('closeAllConnections' in server) {

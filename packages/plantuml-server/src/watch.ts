@@ -8,15 +8,16 @@ import { isDiagramPath } from './scan.js';
 
 /**
  * Change events for the files under the root, as the UI needs them:
- * - added / changed: a diagram file now has these bytes (`etag` is null when
- *   the file is too large to hash; treat it as "changed").
+ * - changed: a diagram file exists (new or edited; the watcher has no
+ *   earlier state to tell them apart) with these bytes. `etag` is null when
+ *   the file is too large to hash: treat it as different.
  * - removed: a diagram file is gone (deleted, or renamed away).
  * - rescan: something the per-file events cannot describe happened (a
  *   folder was added, removed or renamed; the watcher failed or overflowed):
  *   reload the whole list.
  */
 export type WatchEvent =
-  | { type: 'added' | 'changed'; path: string; etag: string | null }
+  | { type: 'changed'; path: string; etag: string | null }
   | { type: 'removed'; path: string }
   | { type: 'rescan' };
 
@@ -153,14 +154,7 @@ export function createRootWatcher(
         return; // same bytes reported again
       }
       sent.set(relPath, result.etag);
-      emit({
-        type:
-          previous === undefined || previous === 'removed'
-            ? 'added'
-            : 'changed',
-        path: relPath,
-        etag: result.etag,
-      });
+      emit({ type: 'changed', path: relPath, etag: result.etag });
     } else if (result.kind === 'missing') {
       if (sent.get(relPath) === 'removed') {
         return;
