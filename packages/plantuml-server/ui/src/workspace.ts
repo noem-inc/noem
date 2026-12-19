@@ -1,6 +1,6 @@
 import { batch, computed, signal } from '@preact/signals';
 
-import { loadSource, reloadSource, source } from './document';
+import { loadSource, reloadSource, rerender, source } from './document';
 import { LocalDraftSource } from './documents/local-drafts';
 import { detectServer, type ServerInfo } from './documents/mode';
 import { ServerFileSource } from './documents/server-files';
@@ -13,7 +13,7 @@ import {
 } from './documents/types';
 import { choose } from './lib/choice';
 import { persistedSignal } from './lib/persisted';
-import { setFileLoader } from './render/file-loader';
+import { renderedIncludes, setFileLoader } from './render/file-loader';
 import { serverIncludeLoader } from './render/includes';
 
 /**
@@ -300,13 +300,24 @@ async function syncOnce(): Promise<void> {
 function onStoreChange(change: StoreChange): void {
   scheduleRefresh();
   const open = current.value;
-  if (change.kind === 'list' || !open) {
+  if (!open) {
     return;
   }
-  if (change.kind === 'resync') {
-    void syncOpen();
+  const includes = renderedIncludes();
+  if (change.kind === 'list' || change.kind === 'resync') {
+    // Folder changes or missed events: includes may resolve differently.
+    if (includes.size > 0) {
+      rerender();
+    }
+    if (change.kind === 'resync') {
+      void syncOpen();
+    }
   } else if (change.id !== open.meta.id) {
-    // not the open file: the list refresh covers it
+    // Another file: the list refresh covers it, unless the diagram
+    // includes it (directly or through another include).
+    if (includes.has(change.id)) {
+      rerender();
+    }
   } else if (change.kind === 'removed') {
     if (!saving.value) {
       diskState.value = 'removed';

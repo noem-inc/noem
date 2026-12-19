@@ -2,6 +2,7 @@ import { batch, computed, signal } from '@preact/signals';
 
 import { Renderer } from './render/client';
 import { type DiagramError, parseErrorImage } from './render/error-image';
+import { beginIncludeTracking } from './render/file-loader';
 
 // The text being edited and its render state. Which document it belongs to
 // (and saving it) is workspace.ts's job.
@@ -47,10 +48,12 @@ async function update(text: string): Promise<void> {
   // Always light: the engine's `dark` option only flips PlantUML defaults, so
   // libraries / skinparams with explicit colors (AWS, C4, themes) end up with
   // white text on white boxes. Dark UI shows the diagram on a light card.
+  const tracked = beginIncludeTracking();
   const result = await renderer.render(text);
   if (!result) {
     return; // superseded by a newer edit
   }
+  tracked();
   rendering.value = false;
   if (!result.ok) {
     status.value = {
@@ -80,6 +83,15 @@ export function setSource(text: string): void {
   rendering.value = true;
   clearTimeout(timer);
   timer = setTimeout(() => void update(text), RENDER_DELAY_MS);
+}
+
+/**
+ * Renders the same text again (an included file changed on disk). The
+ * current diagram stays up until the new one is ready; bursts coalesce.
+ */
+export function rerender(): void {
+  clearTimeout(timer);
+  timer = setTimeout(() => void update(source.peek()), 100);
 }
 
 /**

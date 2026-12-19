@@ -1,3 +1,5 @@
+import { recordInclude } from './file-loader';
+
 /**
  * Local `!include` in server mode: paths in a diagram are relative to the
  * file that contains them (like the Java build), resolved here to a path
@@ -100,6 +102,7 @@ export function serverIncludeLoader(openFolder: () => string) {
       from === null ? openFolder() : dirOf(from),
       path,
     );
+    recordInclude(resolved);
     return { id: resolved, text: await fetchFile(resolved) };
   };
 }
