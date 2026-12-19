@@ -302,7 +302,10 @@ describe('PUT /api/files/* (save)', () => {
     const bytes = await readFile(path);
     expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     expect(bytes.subarray(3).toString()).toBe('new');
-    expect((await stat(path)).mode & 0o777).toBe(0o600);
+    // Windows has no POSIX permission bits: every writable file reads 0o666.
+    if (process.platform !== 'win32') {
+      expect((await stat(path)).mode & 0o777).toBe(0o600);
+    }
     expect((await readdir(root)).filter((f) => f.endsWith('.tmp'))).toEqual([]);
   });
 
