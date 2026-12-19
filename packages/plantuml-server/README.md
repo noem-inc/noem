@@ -5,13 +5,33 @@ directory, and it serves a localhost UI that lists every PlantUML diagram
 found under that directory (recursively). Pick a diagram to open a split pane:
 PlantUML source on the left, rendered diagram on the right.
 
-> Status: scaffold only — not functional yet.
+> Status: work in progress. The server starts and serves the UI; the diagram
+> list and file editing land in the next phases.
 
-## Planned usage
+## Usage
 
 ```sh
-noem-plantuml --root-dir="$HOME/diagrams"
+noem-plantuml --root-dir "$HOME/diagrams" --open
 ```
+
+| Option | Default | |
+| --- | --- | --- |
+| `-r, --root-dir <dir>` | (required) | Diagrams directory, searched recursively |
+| `-p, --port <n>` | `4321` | `0` picks a random free port |
+| `--host <addr>` | `127.0.0.1` | Interface to bind; `0.0.0.0` = all (prints a warning) |
+| `--allowed-host <name>` | | Extra hostname to answer to, e.g. `mac.local` (repeatable) |
+| `-o, --open` | off | Open the UI in the default browser (`BROWSER` overrides; `BROWSER=none` disables) |
+
+Ctrl+C stops the server (twice to force).
+
+### Security
+
+There is no authentication: anyone who can reach the server can read and
+change files under the root directory. By default it only listens on
+`127.0.0.1`. Requests are only answered for `localhost` names, IP addresses
+and `--allowed-host` names (DNS-rebinding protection); the API rejects
+cross-site requests and non-JSON writes; file paths are confined to the root
+directory, symlinks included.
 
 ## Static deploy (no server)
 
