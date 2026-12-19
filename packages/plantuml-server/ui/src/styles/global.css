@@ -36,7 +36,10 @@
   --paper-bg: #ffffff;
   --paper-shadow: none;
 
-  --editor-active-line: #f3f5f8;
+  /* Translucent: CodeMirror draws the selection *behind* the lines, so an
+     opaque active line would hide a selection on the cursor's line. Same
+     look as before on --bg (#f3f5f8 / #1c1f26). */
+  --editor-active-line: rgb(55 88 138 / 0.06);
   --editor-selection: #cfe0ff;
   --editor-match: #d6e4ff;
   --editor-search: #fff1b8;
@@ -76,7 +79,7 @@
   --paper-shadow:
     0 0 0 1px rgb(255 255 255 / 0.06), 0 4px 16px rgb(0 0 0 / 0.4);
 
-  --editor-active-line: #1c1f26;
+  --editor-active-line: rgb(142 164 209 / 0.05);
   --editor-selection: #2d3f63;
   --editor-match: #2f3b55;
   --editor-search: #4a4122;
