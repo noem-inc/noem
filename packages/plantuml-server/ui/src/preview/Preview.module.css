@@ -1,6 +1,10 @@
+/* Flex column, not a grid: the error banner is optional, and with a
+   3-row grid the canvas would slide into an auto-sized row without it. Its
+   size must come from the layout, never from the diagram, or "fit" zoom
+   and canvas size feed each other. */
 .preview {
-  display: grid;
-  grid-template-rows: auto auto 1fr;
+  display: flex;
+  flex-direction: column;
   height: 100%;
   background: var(--preview-bg);
 }
@@ -121,6 +125,7 @@
 }
 
 .canvas {
+  flex: 1 1 0;
   min-height: 0;
   overflow: auto;
   padding: 16px;
