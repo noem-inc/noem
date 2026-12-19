@@ -3,12 +3,16 @@ import { sep } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 
+import { apiGuard, hostGuard, securityHeaders } from './security.js';
+
 export interface AppOptions {
   /** Absolute, realpath'd diagrams directory. */
   rootDir: string;
   /** Absolute path of the built UI (dist/ui). */
   uiDir: string;
   version: string;
+  /** Extra Host header names to accept (see security.ts). */
+  allowedHosts: readonly string[];
 }
 
 /** Response body of GET /api/health; the UI uses it to detect server mode. */
@@ -25,11 +29,20 @@ const ASSETS_SEGMENT = `${sep}assets${sep}`;
  * The HTTP app: JSON API under /api, the built UI everywhere else. Pure
  * request handling; binding, logging and shutdown live in server.ts.
  */
-export function createApp({ rootDir, uiDir, version }: AppOptions): Hono {
+export function createApp({
+  rootDir,
+  uiDir,
+  version,
+  allowedHosts,
+}: AppOptions): Hono {
   const app = new Hono();
+  // Order matters: headers wrap everything, the host check runs first.
+  app.use(securityHeaders());
+  app.use(hostGuard(allowedHosts));
 
   // --- API -----------------------------------------------------------------
   const api = new Hono();
+  api.use(apiGuard());
   api.use(async (c, next) => {
     await next();
     // API responses reflect the file system: never reuse a cached copy.
