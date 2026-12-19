@@ -37,8 +37,9 @@ Ctrl+C stops the server (twice to force).
 - The server watches the root directory: the list follows changes made by
   other programs, an open file without unsaved edits reloads in place, one
   with unsaved edits shows a banner, and diagrams re-render when a file
-  they include changes. "Disconnected" in the header means the server is
-  not responding.
+  they include changes. The header shows the state: "Live · this tab" (this
+  tab holds the one connection all tabs share), "Live · via other tab", or
+  "Disconnected" when the server is not responding.
 - Changes inside symlinked folders are not watched; they show after a page
   reload. On Linux, very large trees can exceed the system's inotify
   limits: the server then prints a warning and the UI works without live

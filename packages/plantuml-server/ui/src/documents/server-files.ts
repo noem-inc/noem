@@ -1,4 +1,4 @@
-import { connectEvents } from './server-events';
+import { connectShared } from './shared-events';
 import {
   ConflictError,
   type DocumentMeta,
@@ -179,8 +179,8 @@ export class ServerFileSource implements DocumentSource {
     );
   }
 
-  /** Live file-watcher events (optional: see server-events.ts). */
+  /** Live file-watcher events, one stream per browser (shared-events.ts). */
   subscribe(listener: (change: StoreChange) => void): () => void {
-    return connectEvents(listener);
+    return connectShared(listener);
   }
 }

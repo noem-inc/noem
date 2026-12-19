@@ -31,23 +31,43 @@
   flex: 1;
 }
 
-.offline {
+.offline,
+.live {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 2px var(--space-2);
-  border: 1px solid var(--danger);
   border-radius: 999px;
-  color: var(--danger);
   font-size: var(--font-size-small);
   white-space: nowrap;
+  cursor: default;
 }
 
-.offlineDot {
+.offline {
+  border: 1px solid var(--danger);
+  color: var(--danger);
+}
+
+.live {
+  color: var(--fg-muted);
+}
+
+.dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: currentColor;
+}
+
+/* Filled dot: this tab holds the stream; ring: it listens to another. */
+.live[data-role="leader"] .dot,
+.live[data-role="solo"] .dot {
+  background: var(--success, #2da44e);
+}
+
+.live[data-role="follower"] .dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--success, #2da44e);
 }
 
 .iconButton {

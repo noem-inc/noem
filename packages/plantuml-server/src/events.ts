@@ -6,7 +6,8 @@ import type { RootWatcher, WatchEvent } from './watch.js';
 export interface EventHubOptions {
   /** Open streams allowed at once; more get 503 (the UI works without). */
   maxClients?: number;
-  /** Comment line sent this often so proxies keep the stream open. */
+  /** `ping` event sent this often: keeps proxies open, lets the page
+   * detect a dead stream. */
   heartbeatMs?: number;
 }
 
@@ -26,6 +27,7 @@ export interface EventHub {
  *   event: changed   data: {"path":..,"etag":..}  (new or edited file)
  *   event: removed   data: {"path":..}
  *   event: rescan    data: {}                      (reload the whole list)
+ *   event: ping      data: {}                      (every 25 s, keep-alive)
  *
  * There is no replay: a client that reconnects gets `ready` and resyncs
  * (list + open file) instead. Everything is optional for the UI: without
@@ -67,8 +69,10 @@ export function createEventHub(
             stream.writeSSE({ event: type, data: JSON.stringify(data) }),
           );
         });
+        // A real event (not an SSE comment) so the page can notice a stream
+        // that silently stopped (e.g. a proxy holding a dead connection).
         const heartbeat = setInterval(
-          () => send(() => stream.write(': ping\n\n').then(() => undefined)),
+          () => send(() => stream.writeSSE({ event: 'ping', data: '{}' })),
           heartbeatMs,
         );
         const cleanup = () => {
