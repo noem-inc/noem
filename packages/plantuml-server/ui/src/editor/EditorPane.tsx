@@ -1,6 +1,7 @@
 import { useSignal } from '@preact/signals';
 
-import { saveShortcut } from '../lib/platform';
+import { keyLabel } from '../lib/platform';
+import { SAVE } from '../lib/shortcuts';
 import { RenameInput } from '../shell/RenameInput';
 import {
   current,
@@ -59,7 +60,7 @@ export function EditorPane() {
           type="button"
           class={styles.save}
           disabled={!open || !dirty.value || saving.value}
-          title={`Save (${saveShortcut})`}
+          title={`Save (${keyLabel(SAVE.keys[0] ?? [])})`}
           aria-keyshortcuts="Meta+S Control+S"
           onClick={() => void save()}
         >

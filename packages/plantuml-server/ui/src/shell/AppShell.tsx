@@ -1,7 +1,10 @@
 import type { ComponentChildren } from 'preact';
 
 import { persistedSignal } from '../lib/persisted';
+import { keyLabel } from '../lib/platform';
+import { SHOW_SHORTCUTS } from '../lib/shortcuts';
 import styles from './AppShell.module.css';
+import { ShortcutsDialog, shortcutsOpen } from './ShortcutsDialog';
 import { ThemeToggle } from './ThemeToggle';
 
 const sidebarOpen = persistedSignal(
@@ -47,8 +50,37 @@ export function AppShell({ sidebar, children }: AppShellProps) {
         </button>
         <h1 class={styles.title}>PlantUML</h1>
         <div class={styles.spacer} />
+        <button
+          type="button"
+          class={styles.iconButton}
+          aria-label="Keyboard shortcuts"
+          aria-haspopup="dialog"
+          aria-keyshortcuts="Shift+?"
+          title={`Keyboard shortcuts (${keyLabel(SHOW_SHORTCUTS.keys[0] ?? [])})`}
+          onClick={() => {
+            shortcutsOpen.value = true;
+          }}
+        >
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <rect
+              x="1.5"
+              y="4"
+              width="13"
+              height="8.5"
+              rx="1.5"
+              fill="none"
+              stroke="currentColor"
+            />
+            <path
+              d="M4 6.5h1M7.5 6.5h1M11 6.5h1M4 9h.01M5.5 10h5M11 9h1"
+              stroke="currentColor"
+              stroke-linecap="round"
+            />
+          </svg>
+        </button>
         <ThemeToggle />
       </header>
+      <ShortcutsDialog />
       <aside id="sidebar" class={styles.sidebar} hidden={!open}>
         {sidebar}
       </aside>

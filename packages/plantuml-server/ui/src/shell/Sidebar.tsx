@@ -1,8 +1,9 @@
 import { useSignal } from '@preact/signals';
 
 import type { DocumentMeta } from '../documents/types';
-import { newShortcut } from '../lib/platform';
+import { keyLabel } from '../lib/platform';
 import { now, relativeTime } from '../lib/relative-time';
+import { NEW_DRAFT } from '../lib/shortcuts';
 import {
   current,
   deleteDocument,
@@ -104,7 +105,7 @@ export function Sidebar() {
         <button
           type="button"
           class={styles.newButton}
-          title={`New draft (${newShortcut})`}
+          title={`New draft (${keyLabel(NEW_DRAFT.keys[0] ?? [])})`}
           aria-keyshortcuts="Control+Alt+N"
           onClick={() => void newDocument()}
         >
