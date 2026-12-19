@@ -40,7 +40,8 @@ function skipBlockComment(stream: StringStream, state: State): string {
   return 'comment';
 }
 
-const parser = {
+/** Stream parser (exported for tests; the editor uses `plantuml()`). */
+export const parser = {
   name: 'plantuml',
 
   startState: (): State => ({
