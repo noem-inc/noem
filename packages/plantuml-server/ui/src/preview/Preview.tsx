@@ -169,16 +169,28 @@ export function Preview() {
     if (!el) {
       return;
     }
+    // Applied on the next frame: changing layout inside the callback makes
+    // the browser report a "ResizeObserver loop" error, which the engine
+    // would take for its own crash if a render is in flight.
+    let frame = 0;
     const observer = new ResizeObserver(([entry]) => {
-      if (entry) {
-        setAvailable({
-          width: entry.contentRect.width + 2 * CANVAS_PADDING,
-          height: entry.contentRect.height + 2 * CANVAS_PADDING,
-        });
+      if (!entry) {
+        return;
       }
+      const { width, height } = entry.contentRect;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() =>
+        setAvailable({
+          width: width + 2 * CANVAS_PADDING,
+          height: height + 2 * CANVAS_PADDING,
+        }),
+      );
     });
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, []);
 
   // Keep the anchored content point under the cursor after zooming.

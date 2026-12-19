@@ -48,6 +48,7 @@ function write(key: string, value: string): void {
 
 export class LocalDraftSource implements DocumentSource {
   readonly kind = 'drafts';
+  readonly title = 'Drafts';
   readonly description = 'Saved in this browser';
 
   #readIndex(): DocumentMeta[] {

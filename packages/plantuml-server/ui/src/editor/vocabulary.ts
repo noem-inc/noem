@@ -1,3 +1,4 @@
+// cspell:disable -- PlantUML keywords and directives.
 // PlantUML words shared by the highlighter and autocompletion.
 
 export const KEYWORDS = [

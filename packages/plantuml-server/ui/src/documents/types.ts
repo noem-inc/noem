@@ -5,11 +5,19 @@
  */
 
 export interface DocumentMeta {
-  /** Stable id; also used in the URL hash (`#/<id>`). */
+  /**
+   * Stable id; also the URL hash (`#/<id>`). Server mode: the file path
+   * relative to the root, so it changes on rename.
+   */
   id: string;
+  /** Display name (server mode: file name without extension). */
   name: string;
-  /** Folder relative to the root (server mode only). */
+  /** Folder relative to the root, "" = root (server mode only). */
   folder?: string;
+  /** Lowercase extension with dot (server mode only). */
+  ext?: string;
+  /** `.iuml` fragments meant for `!include` (server mode only). */
+  kind?: 'diagram' | 'include';
   /** Last modification, ms since epoch. */
   updatedAt: number;
 }
@@ -23,10 +31,14 @@ export interface LoadedDocument {
 
 export interface DocumentSource {
   readonly kind: 'drafts' | 'server';
+  /** Sidebar heading, e.g. "Drafts" or the root folder's name. */
+  readonly title: string;
   /** Short description for the UI, e.g. "Saved in this browser". */
   readonly description: string;
 
   list(): Promise<DocumentMeta[]>;
+  /** Folders new documents can go in ("" = root); server mode only. */
+  folders?(): Promise<string[]>;
   read(id: string): Promise<LoadedDocument>;
   /**
    * Overwrites the document. Rejects with ConflictError when it changed
@@ -42,8 +54,10 @@ export interface DocumentSource {
     folder?: string;
     content: string;
   }): Promise<DocumentMeta>;
+  /** May return a new id (server mode: the renamed path). */
   rename(id: string, name: string): Promise<DocumentMeta>;
-  delete(id: string): Promise<void>;
+  /** `version`: delete only if unchanged since loaded (server mode). */
+  delete(id: string, version?: string): Promise<void>;
   /** Notifies when documents change elsewhere (other tab, file watcher). */
   subscribe(listener: () => void): () => void;
 }
@@ -57,8 +71,8 @@ export class ConflictError extends Error {
 }
 
 export class NotFoundError extends Error {
-  constructor(id: string) {
-    super(`Document "${id}" does not exist.`);
+  constructor(id: string, message = `Document "${id}" does not exist.`) {
+    super(message);
     this.name = 'NotFoundError';
   }
 }

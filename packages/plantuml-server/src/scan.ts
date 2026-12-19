@@ -112,7 +112,7 @@ export async function scanRoot(
     entries.sort(
       (a, b) => Number(a.isSymbolicLink()) - Number(b.isSymbolicLink()),
     );
-    const subdirs: string[] = [];
+    const subfolders: string[] = [];
     const files: Promise<void>[] = [];
     for (const entry of entries) {
       if (entry.name.startsWith('.')) {
@@ -147,7 +147,7 @@ export async function scanRoot(
 
       if (isDir) {
         if (!SKIP_DIRS.has(entry.name)) {
-          subdirs.push(path);
+          subfolders.push(path);
         }
       } else if (isFile) {
         const ext = extname(entry.name).toLowerCase();
@@ -158,7 +158,7 @@ export async function scanRoot(
     }
     await Promise.all(files);
 
-    for (const sub of subdirs.sort()) {
+    for (const sub of subfolders.sort()) {
       if (depth + 1 > maxDepth || reserved >= maxFiles) {
         truncated = true;
         break;

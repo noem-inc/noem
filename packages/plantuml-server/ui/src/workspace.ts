@@ -3,17 +3,21 @@ import { batch, computed, signal } from '@preact/signals';
 import { loadSource, source } from './document';
 import { LocalDraftSource } from './documents/local-drafts';
 import { detectServer, type ServerInfo } from './documents/mode';
+import { ServerFileSource } from './documents/server-files';
 import {
   ConflictError,
   type DocumentMeta,
   type DocumentSource,
 } from './documents/types';
 import { persistedSignal } from './lib/persisted';
+import { setFileLoader } from './render/file-loader';
+import { serverIncludeLoader } from './render/includes';
 
 /**
  * The open document and the store it comes from: listing, opening (with the
  * URL hash `#/<id>` as the address), dirty tracking, save / create / rename /
- * delete. Standalone mode uses browser drafts; server mode arrives in Phase 5.
+ * delete. Standalone mode uses browser drafts; server mode uses the files
+ * under the server's root (ids are paths, so a rename changes the id).
  */
 
 export const STARTER = `@startuml
@@ -36,6 +40,8 @@ export const current = signal<OpenDocument | null>(null);
 export const saving = signal(false);
 /** Last failed action, shown until dismissed or the next success. */
 export const notice = signal<string | null>(null);
+/** Sidebar heading of the active store ("Drafts" / root folder name). */
+export const storeTitle = signal('');
 /** Description of the active store, e.g. "Saved in this browser". */
 export const storeDescription = signal('');
 
@@ -58,7 +64,9 @@ const lastOpened = persistedSignal<string | null>(
 
 let store: DocumentSource = new LocalDraftSource();
 
-export const hrefFor = (id: string) => `#/${encodeURIComponent(id)}`;
+/** `#/<id>`, each path segment encoded (server ids keep readable slashes). */
+export const hrefFor = (id: string) =>
+  `#/${id.split('/').map(encodeURIComponent).join('/')}`;
 
 function idFromHash(): string | null {
   const hash = location.hash;
@@ -155,8 +163,12 @@ export async function save({ overwrite = false } = {}): Promise<void> {
 export const renamingId = signal<string | null>(null);
 
 /** Creates a document, opens it (new history entry) and starts renaming. */
-async function createAndOpen(name: string, content: string): Promise<void> {
-  const meta = await store.create({ name, content });
+async function createAndOpen(
+  name: string,
+  content: string,
+  folder?: string,
+): Promise<void> {
+  const meta = await store.create({ name, content, folder });
   await refreshList();
   history.pushState(null, '', hrefFor(meta.id));
   await openDocument(meta.id, { force: true });
@@ -176,10 +188,26 @@ export async function newDocument(): Promise<void> {
     return;
   }
   try {
-    await createAndOpen('Untitled', STARTER);
+    // Server mode: an unused "Untitled N" in the root (5c adds a dialog).
+    await createAndOpen(
+      store.kind === 'server' ? unusedName('Untitled') : 'Untitled',
+      STARTER,
+    );
   } catch (error) {
     report(error);
   }
+}
+
+/** "Untitled", "Untitled 2", ... not yet taken by a root-level document. */
+function unusedName(base: string): string {
+  const taken = new Set(
+    documents.value.filter((d) => !d.folder).map((d) => d.name.toLowerCase()),
+  );
+  let name = base;
+  for (let n = 2; taken.has(name.toLowerCase()); n++) {
+    name = `${base} ${n}`;
+  }
+  return name;
 }
 
 export async function renameDocument(id: string, name: string): Promise<void> {
@@ -187,7 +215,12 @@ export async function renameDocument(id: string, name: string): Promise<void> {
     const meta = await store.rename(id, name);
     const open = current.value;
     if (open?.meta.id === id) {
-      current.value = { ...open, meta: { ...open.meta, name: meta.name } };
+      // Content is unchanged, so the version (ETag) still holds.
+      current.value = { ...open, meta: { ...open.meta, ...meta } };
+      if (meta.id !== id) {
+        lastOpened.value = meta.id;
+        history.replaceState(null, '', hrefFor(meta.id));
+      }
     }
     await refreshList();
   } catch (error) {
@@ -197,12 +230,16 @@ export async function renameDocument(id: string, name: string): Promise<void> {
 
 export async function deleteDocument(id: string): Promise<void> {
   try {
-    await store.delete(id);
+    const open = current.value;
+    // The open document: only if unchanged since loaded (server: If-Match).
+    await store.delete(id, open?.meta.id === id ? open.version : undefined);
     await refreshList();
-    if (current.value?.meta.id === id) {
+    if (open?.meta.id === id) {
       const next = documents.value[0];
       if (next) {
         await openDocument(next.id, { force: true });
+      } else if (store.kind === 'server') {
+        closeDocument();
       } else {
         current.value = null;
         await createAndOpen('Untitled', STARTER);
@@ -211,6 +248,15 @@ export async function deleteDocument(id: string): Promise<void> {
   } catch (error) {
     report(error);
   }
+}
+
+/** Nothing open (server mode with no files, or the file disappeared). */
+function closeDocument(): void {
+  batch(() => {
+    current.value = null;
+    loadSource('');
+  });
+  history.replaceState(null, '', location.pathname + location.search);
 }
 
 async function onHashChange(): Promise<void> {
@@ -227,13 +273,26 @@ async function onHashChange(): Promise<void> {
 
 export async function initWorkspace(): Promise<void> {
   server.value = await detectServer();
-  // Phase 5: use the server's file store when server.value is set.
-  store = new LocalDraftSource();
+  // Server mode shows only the root's files; drafts stay a standalone thing.
+  store = server.value
+    ? new ServerFileSource(server.value.root)
+    : new LocalDraftSource();
+  if (server.value) {
+    // Includes resolve against the open file's folder.
+    setFileLoader(serverIncludeLoader(() => current.value?.meta.folder ?? ''));
+  }
+  storeTitle.value = store.title;
   storeDescription.value = store.description;
   store.subscribe(() => void refreshList());
 
-  await refreshList();
-  if (documents.value.length === 0) {
+  try {
+    await refreshList();
+  } catch (error) {
+    report(error);
+  }
+  // Drafts: never start empty. Server: an empty root stays empty (no file
+  // is written until the user asks).
+  if (store.kind === 'drafts' && documents.value.length === 0) {
     await store.create({ name: 'Untitled', content: STARTER });
     await refreshList();
   }

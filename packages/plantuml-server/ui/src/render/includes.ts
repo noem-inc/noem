@@ -1,0 +1,105 @@
+/**
+ * Local `!include` in server mode: paths in a diagram are relative to the
+ * file that contains them (like the Java build), resolved here to a path
+ * under the server's root and fetched from the file API. The server enforces
+ * the root on its side too; it also refuses ".." segments, so paths are
+ * normalized before the request.
+ */
+
+export class IncludeError extends Error {
+  override name = 'IncludeError';
+}
+
+/**
+ * Resolves `path` (as written in the directive) against `baseDir` ("" = the
+ * root). Returns a "/"-separated path under the root.
+ */
+export function resolveIncludePath(baseDir: string, path: string): string {
+  const written = path.trim().replaceAll('\\', '/');
+  if (!written) {
+    throw new IncludeError('empty include path');
+  }
+  if (written.startsWith('/') || /^[a-z]:\//i.test(written)) {
+    throw new IncludeError(
+      'absolute paths are not supported; use a path relative to the diagram',
+    );
+  }
+  const segments = baseDir ? baseDir.split('/') : [];
+  for (const segment of written.split('/')) {
+    if (segment === '' || segment === '.') {
+      continue;
+    }
+    if (segment === '..') {
+      if (segments.length === 0) {
+        throw new IncludeError('it points outside the diagrams folder');
+      }
+      segments.pop();
+    } else {
+      segments.push(segment);
+    }
+  }
+  if (segments.length === 0) {
+    throw new IncludeError('it points at a folder, not a file');
+  }
+  return segments.join('/');
+}
+
+const dirOf = (path: string) =>
+  path.slice(0, Math.max(0, path.lastIndexOf('/')));
+
+// The engine asks again on every render (that is how edits to an included
+// file show up). Revalidate with the ETag so unchanged files cost a 304.
+const cache = new Map<string, { etag: string; text: string }>();
+
+async function fetchFile(resolved: string): Promise<string> {
+  const cached = cache.get(resolved);
+  const response = await fetch(
+    `./api/files/${resolved.split('/').map(encodeURIComponent).join('/')}`,
+    {
+      cache: 'no-store',
+      headers: cached ? { 'if-none-match': cached.etag } : {},
+    },
+  );
+  if (response.status === 304 && cached) {
+    return cached.text;
+  }
+  if (!response.ok) {
+    let message = `HTTP ${response.status}`;
+    try {
+      const body = (await response.json()) as { error?: unknown };
+      if (typeof body.error === 'string') {
+        message = body.error;
+      }
+    } catch {
+      // keep the status
+    }
+    cache.delete(resolved);
+    throw new IncludeError(
+      response.status === 404 ? `"${resolved}" was not found` : message,
+    );
+  }
+  const text = await response.text();
+  const etag = response.headers.get('etag');
+  if (etag) {
+    cache.set(resolved, { etag, text });
+  }
+  return text;
+}
+
+/**
+ * Loader for `setFileLoader`. `from` is null for includes written in the
+ * diagram itself (resolved against `openFolder()`), else the id we returned
+ * for the including file, i.e. its root-relative path.
+ */
+export function serverIncludeLoader(openFolder: () => string) {
+  return async (
+    path: string,
+    from: string | null,
+  ): Promise<{ id: string; text: string }> => {
+    const resolved = resolveIncludePath(
+      from === null ? openFolder() : dirOf(from),
+      path,
+    );
+    return { id: resolved, text: await fetchFile(resolved) };
+  };
+}

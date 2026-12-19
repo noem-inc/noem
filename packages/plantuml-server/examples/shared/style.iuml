@@ -1,0 +1,4 @@
+' Shared look, pulled in with !include
+skinparam roundCorner 8
+skinparam shadowing false
+skinparam defaultFontName Helvetica

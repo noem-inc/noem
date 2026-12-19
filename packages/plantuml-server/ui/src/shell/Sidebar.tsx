@@ -13,10 +13,14 @@ import {
   newDocument,
   renameDocument,
   renamingId,
+  server,
   storeDescription,
+  storeTitle,
 } from '../workspace';
 import { RenameInput } from './RenameInput';
 import styles from './Sidebar.module.css';
+
+const isServer = () => server.value !== null;
 
 function DraftItem({ doc }: { doc: DocumentMeta }) {
   const active = current.value?.meta.id === doc.id;
@@ -57,6 +61,7 @@ function DraftItem({ doc }: { doc: DocumentMeta }) {
           )}
         </span>
         <span class={styles.time}>
+          {doc.folder ? `${doc.folder} · ` : ''}
           {relativeTime(doc.updatedAt, now.value)}
         </span>
       </a>
@@ -75,10 +80,13 @@ function DraftItem({ doc }: { doc: DocumentMeta }) {
         <button
           type="button"
           class={styles.action}
-          title="Delete"
-          aria-label={`Delete ${doc.name}`}
+          title={isServer() ? 'Move to Trash' : 'Delete'}
+          aria-label={`${isServer() ? 'Move to Trash' : 'Delete'} ${doc.name}`}
           onClick={() => {
-            if (confirm(`Delete "${doc.name}"? This cannot be undone.`)) {
+            const question = isServer()
+              ? `Move "${doc.id}" to the Trash?`
+              : `Delete "${doc.name}"? This cannot be undone.`;
+            if (confirm(question)) {
               void deleteDocument(doc.id);
             }
           }}
@@ -90,22 +98,24 @@ function DraftItem({ doc }: { doc: DocumentMeta }) {
   );
 }
 
-/** Draft list: filter, new, open (links), rename, delete. */
+/** Document list: filter, new, open (links), rename, delete. */
 export function Sidebar() {
   const filter = useSignal('');
   const query = filter.value.trim().toLowerCase();
   const shown = query
-    ? documents.value.filter((d) => d.name.toLowerCase().includes(query))
+    ? documents.value.filter((d) => d.id.toLowerCase().includes(query))
     : documents.value;
 
   return (
-    <nav class={styles.sidebar} aria-label="Drafts">
+    <nav class={styles.sidebar} aria-label={storeTitle.value || 'Documents'}>
       <div class={styles.header}>
-        <h2 class={styles.heading}>Drafts</h2>
+        <h2 class={styles.heading} title={storeDescription.value}>
+          {storeTitle.value}
+        </h2>
         <button
           type="button"
           class={styles.newButton}
-          title={`New draft (${keyLabel(NEW_DRAFT.keys[0] ?? [])})`}
+          title={`${isServer() ? 'New diagram' : 'New draft'} (${keyLabel(NEW_DRAFT.keys[0] ?? [])})`}
           aria-keyshortcuts="Control+Alt+N"
           onClick={() => void newDocument()}
         >
@@ -116,8 +126,8 @@ export function Sidebar() {
       <input
         type="search"
         class={styles.filter}
-        placeholder="Filter drafts"
-        aria-label="Filter drafts"
+        placeholder={isServer() ? 'Filter diagrams' : 'Filter drafts'}
+        aria-label={isServer() ? 'Filter diagrams' : 'Filter drafts'}
         value={filter.value}
         onInput={(event) => {
           filter.value = event.currentTarget.value;
@@ -130,7 +140,11 @@ export function Sidebar() {
       </ul>
       {shown.length === 0 && (
         <p class={styles.hint}>
-          {query ? 'No drafts match.' : 'No drafts yet.'}
+          {query
+            ? 'Nothing matches.'
+            : isServer()
+              ? 'No diagrams in this folder yet.'
+              : 'No drafts yet.'}
         </p>
       )}
     </nav>

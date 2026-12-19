@@ -1,7 +1,7 @@
 /**
  * PlantUML reports diagram errors (syntax errors, failed includes) not through
  * onError but as a normal SVG: the "error image". It has no marker attribute;
- * it is recognised by its `[From <source> (line N) ]` header text plus a red
+ * it is recognized by its `[From <source> (line N) ]` header text plus a red
  * (#FF0000) message text.
  */
 

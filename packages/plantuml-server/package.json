@@ -44,7 +44,7 @@
     "build": "pnpm run build:cli && pnpm run build:ui",
     "build:cli": "tsup",
     "build:ui": "node scripts/fetch-stdlib.mts && vite build",
-    "dev": "pnpm run dev:ui",
+    "dev": "node scripts/dev.mts",
     "dev:cli": "tsup --watch",
     "dev:ui": "node scripts/fetch-stdlib.mts && vite",
     "test": "vitest run --passWithNoTests",

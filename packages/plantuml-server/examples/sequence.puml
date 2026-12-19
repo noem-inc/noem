@@ -1,0 +1,10 @@
+@startuml checkout
+actor Customer
+participant Shop
+database Orders
+
+Customer -> Shop : place order
+Shop -> Orders : insert
+Orders --> Shop : id
+Shop --> Customer : confirmation
+@enduml

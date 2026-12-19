@@ -39,6 +39,7 @@ const directiveOptions: Completion[] = DIRECTIVES.map((label) => ({
 const startEndOptions: Completion[] = [
   '@startuml',
   '@enduml',
+  // cspell:disable
   '@startmindmap',
   '@endmindmap',
   '@startgantt',
@@ -49,6 +50,7 @@ const startEndOptions: Completion[] = [
   '@endyaml',
   '@startwbs',
   '@endwbs',
+  // cspell:enable
 ].map((label) => ({ label, type: 'keyword' }));
 
 export async function plantumlCompletion(

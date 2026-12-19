@@ -35,12 +35,15 @@ function urlHost(host: string): string {
 export async function startServer(
   options: StartOptions,
 ): Promise<RunningServer> {
-  if (!existsSync(join(options.uiDir, 'index.html'))) {
+  // `pnpm dev` serves the UI from Vite (which proxies /api here), so a
+  // missing build is fine there.
+  const devMode = process.env.NOEM_PLANTUML_DEV === '1';
+  if (!devMode && !existsSync(join(options.uiDir, 'index.html'))) {
     throw new StartError(
       `UI build not found in ${options.uiDir}. Run "pnpm build" in packages/plantuml-server first.`,
     );
   }
-  const app = createApp(options);
+  const app = createApp({ ...options, uiDir: devMode ? null : options.uiDir });
   const server = createAdaptorServer({ fetch: app.fetch });
 
   await new Promise<void>((resolve, reject) => {

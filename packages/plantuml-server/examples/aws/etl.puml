@@ -1,0 +1,13 @@
+@startuml etl
+!include <awslib/AWSCommon>
+!include <awslib/Compute/Lambda>
+!include <awslib/Storage/SimpleStorageService>
+!include <awslib/ApplicationIntegration/EventBridge>
+
+EventBridge(cron, "Nightly schedule", "")
+Lambda(extract, "Extractor", "")
+SimpleStorageService(raw, "Raw bucket", "")
+
+cron --> extract : triggers
+extract --> raw : writes
+@enduml

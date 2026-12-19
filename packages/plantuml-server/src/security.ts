@@ -19,7 +19,7 @@ function isLoopbackName(hostname: string): boolean {
 }
 
 /**
- * Host header allowlist (DNS rebinding defence). IP literals are accepted:
+ * Host header allowlist (DNS rebinding defense). IP literals are accepted:
  * a rebinding attack needs a DNS name the attacker controls, and the browser
  * sends that name, never an IP, in Host. So only *names* need allowing:
  * localhost names always, anything else via --allowed-host.
@@ -49,7 +49,7 @@ export function hostGuard(allowedHosts: readonly string[]): MiddlewareHandler {
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
- * API guard (CSRF defence), for /api/*:
+ * API guard (CSRF defense), for /api/*:
  * - Browsers mark cross-site requests with `Sec-Fetch-Site`; only
  *   same-origin (our UI) and none (typed into the address bar) pass.
  * - When an Origin header is present it must be our own origin.

@@ -1,5 +1,7 @@
 import wasmUrl from '@plantuml/core/plantuml.wasm?url';
 
+import { getFileLoader } from './file-loader';
+
 // The engine needs a real DOM (canvas text metrics, SVG getBBox,
 // createElementNS), so it runs on the main thread, not in a Web Worker.
 // This module is loaded lazily by the Renderer.
@@ -78,16 +80,27 @@ g.PLANTUML_STDLIB_LOADER = (
   );
 };
 
-// Local !include needs file access: provided by server mode (Phase 4).
 g.PLANTUML_FILE_LOADER = (
   path: string,
-  _from: string | null,
-  _ok: (id: string, text: string) => void,
+  from: string | null,
+  ok: (id: string, text: string) => void,
   err: (message: string) => void,
 ): void => {
-  fail(
-    err,
-    `Cannot include "${path}": local files are only available when running the server.`,
+  const fileLoader = getFileLoader();
+  if (!fileLoader) {
+    fail(
+      err,
+      `Cannot include "${path}": local files are only available when running the server.`,
+    );
+    return;
+  }
+  fileLoader(path, from).then(
+    ({ id, text }) => ok(id, text),
+    (error: unknown) =>
+      fail(
+        err,
+        `Cannot include "${path}": ${error instanceof Error ? error.message : String(error)}.`,
+      ),
   );
 };
 

@@ -20,8 +20,8 @@ import { apiGuard, hostGuard, securityHeaders } from './security.js';
 export interface AppOptions {
   /** Absolute, realpath'd diagrams directory. */
   rootDir: string;
-  /** Absolute path of the built UI (dist/ui). */
-  uiDir: string;
+  /** Absolute path of the built UI (dist/ui); null = API only (dev). */
+  uiDir: string | null;
   version: string;
   /** Extra Host header names to accept (see security.ts). */
   allowedHosts: readonly string[];
@@ -165,20 +165,22 @@ export function createApp({
   app.route('/api', api);
 
   // --- UI ------------------------------------------------------------------
-  app.use(
-    '*',
-    serveStatic({
-      root: uiDir,
-      onFound: (path, c) => {
-        // Vite content-hashes everything under assets/: cache forever.
-        // index.html (and favicon) must be revalidated to pick up new builds.
-        c.header(
-          'Cache-Control',
-          path.includes(ASSETS_SEGMENT) ? IMMUTABLE : 'no-cache',
-        );
-      },
-    }),
-  );
+  if (uiDir) {
+    app.use(
+      '*',
+      serveStatic({
+        root: uiDir,
+        onFound: (path, c) => {
+          // Vite content-hashes everything under assets/: cache forever.
+          // index.html (and favicon) must be revalidated to pick up new builds.
+          c.header(
+            'Cache-Control',
+            path.includes(ASSETS_SEGMENT) ? IMMUTABLE : 'no-cache',
+          );
+        },
+      }),
+    );
+  }
 
   app.notFound((c) => c.text('Not found', 404));
   app.onError((error, c) => {

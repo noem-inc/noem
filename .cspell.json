@@ -46,7 +46,18 @@
     "openiconic",
     "sandboxed",
     "startuml",
-    "tupadr"
+    "tupadr",
+    "clickjacking",
+    "iuml",
+    "keymap",
+    "lezer",
+    "nosniff",
+    "nums",
+    "osascript",
+    "skinparams",
+    "textareas",
+    "trackpad",
+    "trashinfo"
   ],
   "ignorePaths": [
     "*.rs",
