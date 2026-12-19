@@ -9,6 +9,7 @@ import {
   type DocumentMeta,
   type DocumentSource,
 } from './documents/types';
+import { choose } from './lib/choice';
 import { persistedSignal } from './lib/persisted';
 import { setFileLoader } from './render/file-loader';
 import { serverIncludeLoader } from './render/includes';
@@ -36,6 +37,10 @@ interface OpenDocument {
 export const ready = signal(false);
 export const server = signal<ServerInfo | null>(null);
 export const documents = signal<DocumentMeta[]>([]);
+/** Folders new documents can go in ("" = root); server mode only. */
+export const folders = signal<string[]>(['']);
+/** "New diagram" dialog (server mode). */
+export const newDialogOpen = signal(false);
 export const current = signal<OpenDocument | null>(null);
 export const saving = signal(false);
 /** Last failed action, shown until dismissed or the next success. */
@@ -81,6 +86,9 @@ function report(error: unknown): void {
 
 export async function refreshList(): Promise<void> {
   documents.value = await store.list();
+  if (store.folders) {
+    folders.value = await store.folders();
+  }
 }
 
 /**
@@ -145,17 +153,40 @@ export async function save({ overwrite = false } = {}): Promise<void> {
     notice.value = null;
     await refreshList();
   } catch (error) {
-    if (
-      error instanceof ConflictError &&
-      confirm(`${error.message}\n\nOverwrite it with your version?`)
-    ) {
+    if (error instanceof ConflictError) {
       saving.value = false;
-      await save({ overwrite: true });
+      await resolveConflict(error.message);
       return;
     }
     report(error);
   } finally {
     saving.value = false;
+  }
+}
+
+/**
+ * Save hit a newer version (other tab / changed on disk): reload theirs,
+ * overwrite with ours, or keep editing (nothing saved, notice shown).
+ */
+async function resolveConflict(message: string): Promise<void> {
+  const answer = await choose({
+    title: 'Changed since you opened it',
+    message: `${message}\n\nReloading discards your unsaved changes. Overwriting replaces the other version with yours.`,
+    options: [
+      { id: 'keep', label: 'Keep editing' },
+      { id: 'reload', label: 'Reload', variant: 'danger' },
+      { id: 'overwrite', label: 'Overwrite', variant: 'primary' },
+    ],
+  });
+  if (answer === 'overwrite') {
+    await save({ overwrite: true });
+  } else if (answer === 'reload') {
+    const open = current.value;
+    if (open) {
+      await openDocument(open.meta.id, { force: true });
+    }
+  } else {
+    notice.value = `${message} Not saved: reload or overwrite when ready.`;
   }
 }
 
@@ -176,10 +207,15 @@ async function createAndOpen(
 }
 
 /**
- * "+ New" / Ctrl+Alt+N. Asks about unsaved changes *before* creating, so a
- * cancelled prompt leaves no empty draft behind.
+ * "+ New" / Ctrl+Alt+N. Server mode opens the "New diagram" dialog. Drafts
+ * are created right away; unsaved changes are asked about *before*
+ * creating, so a cancelled prompt leaves no empty draft behind.
  */
 export async function newDocument(): Promise<void> {
+  if (store.kind === 'server') {
+    newDialogOpen.value = true;
+    return;
+  }
   const open = current.value;
   if (
     dirty.value &&
@@ -188,20 +224,18 @@ export async function newDocument(): Promise<void> {
     return;
   }
   try {
-    // Server mode: an unused "Untitled N" in the root (5c adds a dialog).
-    await createAndOpen(
-      store.kind === 'server' ? unusedName('Untitled') : 'Untitled',
-      STARTER,
-    );
+    await createAndOpen('Untitled', STARTER);
   } catch (error) {
     report(error);
   }
 }
 
-/** "Untitled", "Untitled 2", ... not yet taken by a root-level document. */
-function unusedName(base: string): string {
+/** "Untitled", "Untitled 2", ... not yet taken in `folder`. */
+export function unusedName(base: string, folder = ''): string {
   const taken = new Set(
-    documents.value.filter((d) => !d.folder).map((d) => d.name.toLowerCase()),
+    documents.value
+      .filter((d) => (d.folder ?? '') === folder)
+      .map((d) => d.name.toLowerCase()),
   );
   let name = base;
   for (let n = 2; taken.has(name.toLowerCase()); n++) {
@@ -210,7 +244,39 @@ function unusedName(base: string): string {
   return name;
 }
 
-export async function renameDocument(id: string, name: string): Promise<void> {
+/**
+ * "New diagram" dialog: creates the file and opens it. Resolves with an
+ * error message to show in the dialog, "" when the user cancelled the
+ * discard prompt, or null on success.
+ */
+export async function createDiagram(input: {
+  name: string;
+  folder: string;
+  content: string;
+}): Promise<string | null> {
+  const open = current.value;
+  if (
+    dirty.value &&
+    !confirm(`Discard unsaved changes to "${open?.meta.name}"?`)
+  ) {
+    return '';
+  }
+  try {
+    const meta = await store.create(input);
+    await refreshList();
+    history.pushState(null, '', hrefFor(meta.id));
+    await openDocument(meta.id, { force: true });
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
+/** Resolves with the error message to show next to the name, or null. */
+export async function renameDocument(
+  id: string,
+  name: string,
+): Promise<string | null> {
   try {
     const meta = await store.rename(id, name);
     const open = current.value;
@@ -223,8 +289,9 @@ export async function renameDocument(id: string, name: string): Promise<void> {
       }
     }
     await refreshList();
+    return null;
   } catch (error) {
-    report(error);
+    return error instanceof Error ? error.message : String(error);
   }
 }
 

@@ -32,9 +32,12 @@
   border-color: var(--border);
 }
 
+.renameWrapper {
+  flex: 0 1 60%;
+}
+
 .renameInput {
   min-width: 0;
-  max-width: 60%;
   padding: 1px var(--space-2);
   border: 1px solid var(--accent);
   border-radius: var(--radius);

@@ -25,7 +25,8 @@ export function EditorPane() {
           <RenameInput
             name={open.meta.name}
             class={styles.renameInput}
-            onRename={(name) => void renameDocument(open.meta.id, name)}
+            wrapperClass={styles.renameWrapper}
+            onRename={(name) => renameDocument(open.meta.id, name)}
             onDone={() => {
               renaming.value = false;
             }}

@@ -100,6 +100,7 @@ function onTreeKeyDown(
 export function Sidebar() {
   const filter = useSignal('');
   const highlight = useSignal(0);
+  const nav = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
@@ -117,11 +118,16 @@ export function Sidebar() {
   const shown = filtering ? results.value : documents.value;
   const current = Math.min(highlight.value, Math.max(0, shown.length - 1));
 
-  // Keys on the rows (links / folder buttons) bubble to the list.
+  // Keys on the rows (links / folder buttons) bubble up. Listen on the
+  // <nav> root, which is never replaced, and look the list up per event
+  // (a listener on an inner element can end up on a node Preact reused).
   useEffect(() => {
-    const el = list.current;
-    const onKeyDown = (event: KeyboardEvent) =>
-      onTreeKeyDown(event, el, input.current);
+    const el = nav.current;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (list.current?.contains(event.target as Node)) {
+        onTreeKeyDown(event, list.current, input.current);
+      }
+    };
     el?.addEventListener('keydown', onKeyDown);
     return () => el?.removeEventListener('keydown', onKeyDown);
   }, []);
@@ -157,7 +163,11 @@ export function Sidebar() {
   const count = documents.value.length;
 
   return (
-    <nav class={styles.sidebar} aria-label={storeTitle.value || 'Documents'}>
+    <nav
+      ref={nav}
+      class={styles.sidebar}
+      aria-label={storeTitle.value || 'Documents'}
+    >
       <div class={styles.header}>
         <h2 class={styles.heading} title={storeDescription.value}>
           {storeTitle.value}
@@ -173,7 +183,7 @@ export function Sidebar() {
         </button>
       </div>
       {isServer ? (
-        <div class={styles.summary}>
+        <div key="summary" class={styles.summary}>
           <p class={styles.hint}>
             {count} {noun}
             {count === 1 ? '' : 's'}
@@ -197,7 +207,9 @@ export function Sidebar() {
           )}
         </div>
       ) : (
-        <p class={styles.hint}>{storeDescription.value}</p>
+        <p key="description" class={styles.hint}>
+          {storeDescription.value}
+        </p>
       )}
       <input
         ref={input}

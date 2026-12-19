@@ -4,6 +4,8 @@ import { persistedSignal } from '../lib/persisted';
 import { keyLabel } from '../lib/platform';
 import { SHOW_SHORTCUTS } from '../lib/shortcuts';
 import styles from './AppShell.module.css';
+import { ChoiceDialog } from './ChoiceDialog';
+import { NewDiagramDialog } from './NewDiagramDialog';
 import { ShortcutsDialog, shortcutsOpen } from './ShortcutsDialog';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -81,6 +83,8 @@ export function AppShell({ sidebar, children }: AppShellProps) {
         <ThemeToggle />
       </header>
       <ShortcutsDialog />
+      <NewDiagramDialog />
+      <ChoiceDialog />
       <aside id="sidebar" class={styles.sidebar} hidden={!open}>
         {sidebar}
       </aside>

@@ -48,7 +48,7 @@ export function DocumentItem({
         <RenameInput
           name={doc.name}
           class={styles.renameInput}
-          onRename={(name) => void renameDocument(doc.id, name)}
+          onRename={(name) => renameDocument(doc.id, name)}
           onDone={() => {
             renamingId.value = null;
           }}
