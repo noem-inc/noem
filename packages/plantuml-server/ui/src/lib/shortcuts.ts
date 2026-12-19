@@ -21,7 +21,7 @@ export interface ShortcutGroup {
 
 export const SAVE: Shortcut = { description: 'Save', keys: [['Mod', 'S']] };
 export const NEW_DRAFT: Shortcut = {
-  description: 'New draft',
+  description: 'New diagram',
   // Cmd/Ctrl+N is reserved by browsers (new window).
   keys: [['Ctrl', 'Alt', 'N']],
 };
@@ -79,7 +79,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     ],
   },
   {
-    title: 'Drafts',
+    title: 'Diagram list',
     items: [
       {
         description: 'Rename',
@@ -97,7 +97,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
         note: 'in the filter',
       },
       {
-        description: 'Rename the open draft',
+        description: 'Rename the open diagram',
         keys: [['F2'], ['Enter']],
         note: 'on the title',
       },
