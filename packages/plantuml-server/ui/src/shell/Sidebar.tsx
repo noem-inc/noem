@@ -1,110 +1,160 @@
-import { useSignal } from '@preact/signals';
+import { useComputed, useSignal } from '@preact/signals';
+import { useEffect, useRef } from 'preact/hooks';
 
-import type { DocumentMeta } from '../documents/types';
 import { keyLabel } from '../lib/platform';
-import { now, relativeTime } from '../lib/relative-time';
 import { NEW_DRAFT } from '../lib/shortcuts';
 import {
-  current,
-  deleteDocument,
-  dirty,
   documents,
   hrefFor,
   newDocument,
-  renameDocument,
   renamingId,
   server,
   storeDescription,
   storeTitle,
 } from '../workspace';
-import { RenameInput } from './RenameInput';
+import { DocumentItem } from './DocumentItem';
+import { collapsedFolders, FileTree, setCollapsed } from './FileTree';
+import { buildTree, filterDocuments, folderPaths } from './file-tree';
 import styles from './Sidebar.module.css';
 
-const isServer = () => server.value !== null;
+const resultId = (index: number) => `sidebar-result-${index}`;
 
-function DraftItem({ doc }: { doc: DocumentMeta }) {
-  const active = current.value?.meta.id === doc.id;
-
-  if (renamingId.value === doc.id) {
-    return (
-      <li class={styles.item} data-active={active}>
-        <RenameInput
-          name={doc.name}
-          class={styles.renameInput}
-          onRename={(name) => void renameDocument(doc.id, name)}
-          onDone={() => {
-            renamingId.value = null;
-          }}
-        />
-      </li>
-    );
-  }
-
-  return (
-    <li class={styles.item} data-active={active}>
-      <a
-        class={styles.link}
-        href={hrefFor(doc.id)}
-        aria-current={active ? 'page' : undefined}
-        onDblClick={(event) => {
-          event.preventDefault();
-          renamingId.value = doc.id;
-        }}
-      >
-        <span class={styles.name}>
-          {doc.name}
-          {active && dirty.value && (
-            <span class={styles.dirty} title="Unsaved changes">
-              {' '}
-              ●
-            </span>
-          )}
-        </span>
-        <span class={styles.time}>
-          {doc.folder ? `${doc.folder} · ` : ''}
-          {relativeTime(doc.updatedAt, now.value)}
-        </span>
-      </a>
-      <span class={styles.actions}>
-        <button
-          type="button"
-          class={styles.action}
-          title="Rename"
-          aria-label={`Rename ${doc.name}`}
-          onClick={() => {
-            renamingId.value = doc.id;
-          }}
-        >
-          ✎
-        </button>
-        <button
-          type="button"
-          class={styles.action}
-          title={isServer() ? 'Move to Trash' : 'Delete'}
-          aria-label={`${isServer() ? 'Move to Trash' : 'Delete'} ${doc.name}`}
-          onClick={() => {
-            const question = isServer()
-              ? `Move "${doc.id}" to the Trash?`
-              : `Delete "${doc.name}"? This cannot be undone.`;
-            if (confirm(question)) {
-              void deleteDocument(doc.id);
-            }
-          }}
-        >
-          ×
-        </button>
-      </span>
-    </li>
-  );
+/** Visible, focusable rows (folder buttons and document links), in order. */
+function rowsIn(list: HTMLElement | null): HTMLElement[] {
+  return list ? [...list.querySelectorAll<HTMLElement>('[data-row]')] : [];
 }
 
-/** Document list: filter, new, open (links), rename, delete. */
+/**
+ * Tree keyboard support (on the list): Up/Down/Home/End move between rows,
+ * Right expands a folder (or enters it), Left collapses it or goes to the
+ * parent folder, F2 renames the focused document, Escape returns to the
+ * filter.
+ */
+function onTreeKeyDown(
+  event: KeyboardEvent,
+  list: HTMLElement | null,
+  filter: HTMLInputElement | null,
+): void {
+  const rows = rowsIn(list);
+  const row = (event.target as HTMLElement).closest<HTMLElement>('[data-row]');
+  const index = row ? rows.indexOf(row) : -1;
+  if (index === -1) {
+    return;
+  }
+  const focus = (i: number) =>
+    rows[Math.max(0, Math.min(rows.length - 1, i))]?.focus();
+  const isFolder = row?.dataset.row === 'folder';
+  const expanded = row?.getAttribute('aria-expanded') === 'true';
+  const parentRow = () =>
+    rows.find(
+      (r) =>
+        r.dataset.row === 'folder' && r.dataset.path === row?.dataset.parent,
+    );
+
+  switch (event.key) {
+    case 'ArrowDown':
+      focus(index + 1);
+      break;
+    case 'ArrowUp':
+      focus(index - 1);
+      break;
+    case 'Home':
+      focus(0);
+      break;
+    case 'End':
+      focus(rows.length - 1);
+      break;
+    case 'ArrowRight':
+      if (isFolder && !expanded && row?.dataset.path !== undefined) {
+        setCollapsed(row.dataset.path, false);
+      } else if (isFolder) {
+        focus(index + 1);
+      }
+      break;
+    case 'ArrowLeft':
+      if (isFolder && expanded && row?.dataset.path !== undefined) {
+        setCollapsed(row.dataset.path, true);
+      } else {
+        parentRow()?.focus();
+      }
+      break;
+    case 'F2':
+      // Rename the focused document (the row's buttons are not tabbable).
+      if (row?.dataset.id) {
+        renamingId.value = row.dataset.id;
+      }
+      break;
+    case 'Escape':
+      filter?.focus();
+      break;
+    default:
+      return;
+  }
+  event.preventDefault();
+}
+
+/**
+ * Document list. Drafts: a flat list. Server: a folder tree; while filtering,
+ * a flat list of matches (name or path) with the folder shown.
+ */
 export function Sidebar() {
   const filter = useSignal('');
-  const query = filter.value.trim().toLowerCase();
-  const shown = query
-    ? documents.value.filter((d) => d.id.toLowerCase().includes(query))
-    : documents.value;
+  const highlight = useSignal(0);
+  const list = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+
+  const isServer = server.value !== null;
+  const query = filter.value.trim();
+  const tree = useComputed(() => buildTree(documents.value));
+  const results = useComputed(() =>
+    filterDocuments(documents.value, filter.value),
+  );
+  const allFolders = useComputed(() => folderPaths(tree.value));
+  const anyOpen = allFolders.value.some(
+    (path) => !collapsedFolders.value.includes(path),
+  );
+  const filtering = query !== '';
+  const shown = filtering ? results.value : documents.value;
+  const current = Math.min(highlight.value, Math.max(0, shown.length - 1));
+
+  // Keys on the rows (links / folder buttons) bubble to the list.
+  useEffect(() => {
+    const el = list.current;
+    const onKeyDown = (event: KeyboardEvent) =>
+      onTreeKeyDown(event, el, input.current);
+    el?.addEventListener('keydown', onKeyDown);
+    return () => el?.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const onFilterKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && filter.value) {
+      event.preventDefault();
+      filter.value = '';
+      highlight.value = 0;
+    } else if (
+      filtering &&
+      (event.key === 'ArrowDown' || event.key === 'ArrowUp')
+    ) {
+      event.preventDefault();
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      highlight.value = Math.max(0, Math.min(shown.length - 1, current + step));
+      document
+        .getElementById(resultId(highlight.value))
+        ?.scrollIntoView({ block: 'nearest' });
+    } else if (filtering && event.key === 'Enter') {
+      const doc = shown[current];
+      if (doc) {
+        event.preventDefault();
+        location.hash = hrefFor(doc.id);
+      }
+    } else if (!filtering && event.key === 'ArrowDown') {
+      event.preventDefault();
+      rowsIn(list.current)[0]?.focus();
+    }
+  };
+
+  const noun = isServer ? 'diagram' : 'draft';
+  const count = documents.value.length;
 
   return (
     <nav class={styles.sidebar} aria-label={storeTitle.value || 'Documents'}>
@@ -115,38 +165,83 @@ export function Sidebar() {
         <button
           type="button"
           class={styles.newButton}
-          title={`${isServer() ? 'New diagram' : 'New draft'} (${keyLabel(NEW_DRAFT.keys[0] ?? [])})`}
+          title={`New ${noun} (${keyLabel(NEW_DRAFT.keys[0] ?? [])})`}
           aria-keyshortcuts="Control+Alt+N"
           onClick={() => void newDocument()}
         >
           + New
         </button>
       </div>
-      <p class={styles.hint}>{storeDescription.value}</p>
+      {isServer ? (
+        <div class={styles.summary}>
+          <p class={styles.hint}>
+            {count} {noun}
+            {count === 1 ? '' : 's'}
+          </p>
+          {allFolders.value.length > 0 && (
+            <button
+              type="button"
+              class={styles.textButton}
+              disabled={filtering}
+              title={
+                filtering
+                  ? 'Clear the filter to see the folder tree'
+                  : undefined
+              }
+              onClick={() => {
+                collapsedFolders.value = anyOpen ? allFolders.value : [];
+              }}
+            >
+              {anyOpen ? 'Collapse all' : 'Expand all'}
+            </button>
+          )}
+        </div>
+      ) : (
+        <p class={styles.hint}>{storeDescription.value}</p>
+      )}
       <input
+        ref={input}
         type="search"
         class={styles.filter}
-        placeholder={isServer() ? 'Filter diagrams' : 'Filter drafts'}
-        aria-label={isServer() ? 'Filter diagrams' : 'Filter drafts'}
+        placeholder={isServer ? 'Filter by name or folder' : 'Filter drafts'}
+        aria-label={isServer ? 'Filter diagrams' : 'Filter drafts'}
+        aria-controls="sidebar-list"
+        aria-activedescendant={
+          filtering && shown.length > 0 ? resultId(current) : undefined
+        }
         value={filter.value}
         onInput={(event) => {
           filter.value = event.currentTarget.value;
+          highlight.value = 0;
         }}
+        onKeyDown={onFilterKeyDown}
       />
-      <ul class={styles.list}>
-        {shown.map((doc) => (
-          <DraftItem key={doc.id} doc={doc} />
-        ))}
-      </ul>
-      {shown.length === 0 && (
-        <p class={styles.hint}>
-          {query
-            ? 'Nothing matches.'
-            : isServer()
-              ? 'No diagrams in this folder yet.'
-              : 'No drafts yet.'}
-        </p>
-      )}
+      <div ref={list} id="sidebar-list" class={styles.scroll}>
+        {isServer && !filtering ? (
+          <FileTree root={tree.value} />
+        ) : (
+          <ul class={styles.list}>
+            {shown.map((doc, index) => (
+              <DocumentItem
+                key={doc.id}
+                doc={doc}
+                variant={isServer ? 'result' : 'draft'}
+                id={filtering ? resultId(index) : undefined}
+                highlighted={filtering && index === current}
+              />
+            ))}
+          </ul>
+        )}
+        {shown.length === 0 && (
+          <p class={styles.hint}>
+            {filtering
+              ? 'Nothing matches.'
+              : isServer
+                ? 'No diagrams in this folder yet.'
+                : 'No drafts yet.'}
+          </p>
+        )}
+      </div>
     </nav>
   );
 }

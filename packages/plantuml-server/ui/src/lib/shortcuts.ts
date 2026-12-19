@@ -81,7 +81,21 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   {
     title: 'Drafts',
     items: [
-      { description: 'Rename', keys: [], note: 'Double-click the name' },
+      {
+        description: 'Rename',
+        keys: [['F2']],
+        note: 'on a list item, or double-click',
+      },
+      {
+        description: 'Move in the list',
+        keys: [['↑'], ['↓']],
+        note: '← → fold folders',
+      },
+      {
+        description: 'Open the highlighted match',
+        keys: [['Enter']],
+        note: 'in the filter',
+      },
       {
         description: 'Rename the open draft',
         keys: [['F2'], ['Enter']],
