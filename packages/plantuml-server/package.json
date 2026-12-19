@@ -1,6 +1,6 @@
 {
   "name": "@noem/plantuml-server",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Local PlantUML workbench: browse, filter, edit and live-preview the PlantUML diagrams under a directory.",
   "keywords": [
     "plantuml",
