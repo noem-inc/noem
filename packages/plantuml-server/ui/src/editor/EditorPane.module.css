@@ -101,6 +101,34 @@
   line-height: 1;
 }
 
+/* File changed / removed on disk: a choice, not an error. */
+.disk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-subtle, var(--bg-hover));
+  font-size: var(--font-size-small);
+}
+
+.disk span {
+  flex: 1 1 220px;
+}
+
+.diskButton {
+  padding: 2px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: inherit;
+}
+
+.diskButton:hover {
+  background: var(--bg-hover);
+}
+
 .editor {
   min-height: 0;
 }

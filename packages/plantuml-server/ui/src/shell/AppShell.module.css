@@ -31,6 +31,25 @@
   flex: 1;
 }
 
+.offline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--danger);
+  border-radius: 999px;
+  color: var(--danger);
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+}
+
+.offlineDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
 .iconButton {
   display: inline-grid;
   place-items: center;

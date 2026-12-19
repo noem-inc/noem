@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact';
+import { connection } from '../documents/server-events';
 
 import { persistedSignal } from '../lib/persisted';
 import { keyLabel } from '../lib/platform';
@@ -52,6 +53,16 @@ export function AppShell({ sidebar, children }: AppShellProps) {
         </button>
         <h1 class={styles.title}>PlantUML</h1>
         <div class={styles.spacer} />
+        {connection.value === 'offline' && (
+          <span
+            class={styles.offline}
+            role="status"
+            title="The server is not responding. Saving will fail until it is back; this page reconnects on its own."
+          >
+            <span class={styles.offlineDot} aria-hidden="true" />
+            Disconnected
+          </span>
+        )}
         <button
           type="button"
           class={styles.iconButton}

@@ -1,9 +1,11 @@
+import { connectEvents } from './server-events';
 import {
   ConflictError,
   type DocumentMeta,
   type DocumentSource,
   type LoadedDocument,
   NotFoundError,
+  type StoreChange,
 } from './types';
 
 /**
@@ -177,8 +179,8 @@ export class ServerFileSource implements DocumentSource {
     );
   }
 
-  subscribe(_listener: () => void): () => void {
-    // Phase 6: server-sent events from the file watcher.
-    return () => undefined;
+  /** Live file-watcher events (optional: see server-events.ts). */
+  subscribe(listener: (change: StoreChange) => void): () => void {
+    return connectEvents(listener);
   }
 }

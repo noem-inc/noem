@@ -1,6 +1,6 @@
 import { batch, computed, signal } from '@preact/signals';
 
-import { loadSource, source } from './document';
+import { loadSource, reloadSource, source } from './document';
 import { LocalDraftSource } from './documents/local-drafts';
 import { detectServer, type ServerInfo } from './documents/mode';
 import { ServerFileSource } from './documents/server-files';
@@ -8,6 +8,8 @@ import {
   ConflictError,
   type DocumentMeta,
   type DocumentSource,
+  NotFoundError,
+  type StoreChange,
 } from './documents/types';
 import { choose } from './lib/choice';
 import { persistedSignal } from './lib/persisted';
@@ -43,6 +45,11 @@ export const folders = signal<string[]>(['']);
 export const newDialogOpen = signal(false);
 export const current = signal<OpenDocument | null>(null);
 export const saving = signal(false);
+/**
+ * The open file vs. disk (server mode, from live updates): changed while
+ * there are unsaved edits, or removed. null = in sync / nothing known.
+ */
+export const diskState = signal<'changed' | 'removed' | null>(null);
 /** Last failed action, shown until dismissed or the next success. */
 export const notice = signal<string | null>(null);
 /** Sidebar heading of the active store ("Drafts" / root folder name). */
@@ -120,6 +127,7 @@ export async function openDocument(
       };
       loadSource(doc.content);
       notice.value = null;
+      diskState.value = null;
     });
     lastOpened.value = id;
     if (idFromHash() !== id) {
@@ -137,6 +145,10 @@ export async function save({ overwrite = false } = {}): Promise<void> {
   if (!open || saving.value) {
     return;
   }
+  if (diskState.value === 'removed') {
+    await recreateOpen();
+    return;
+  }
   const content = source.value;
   saving.value = true;
   try {
@@ -151,16 +163,186 @@ export async function save({ overwrite = false } = {}): Promise<void> {
       version: result.version,
     };
     notice.value = null;
+    diskState.value = null;
     await refreshList();
   } catch (error) {
     if (error instanceof ConflictError) {
       saving.value = false;
+      diskState.value = null; // the conflict dialog takes over
       await resolveConflict(error.message);
       return;
     }
     report(error);
   } finally {
     saving.value = false;
+    if (syncAfterSave) {
+      syncAfterSave = false;
+      void syncOpen();
+    }
+  }
+}
+
+/** "Save to recreate": the open file was deleted on disk. */
+async function recreateOpen(): Promise<void> {
+  const open = current.value;
+  if (!open) {
+    return;
+  }
+  const content = source.value;
+  saving.value = true;
+  try {
+    const meta = await store.create({
+      // With the extension, so an .iuml stays an .iuml.
+      name: `${open.meta.name}${open.meta.ext ?? ''}`,
+      folder: open.meta.folder ?? '',
+      content,
+    });
+    const doc = await store.read(meta.id);
+    current.value = {
+      meta: doc.meta,
+      savedContent: content,
+      version: doc.version,
+    };
+    if (meta.id !== open.meta.id) {
+      history.replaceState(null, '', hrefFor(meta.id));
+    }
+    diskState.value = null;
+    notice.value = null;
+    await refreshList();
+  } catch (error) {
+    report(error);
+  } finally {
+    saving.value = false;
+  }
+}
+
+// --- Live updates (server mode; see documents/server-events.ts) ----------
+
+let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+/** Coalesces bursts of events into one list request. */
+function scheduleRefresh(): void {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => {
+    refreshList().catch(() => undefined); // offline: the next event retries
+  }, 150);
+}
+
+let syncing = false;
+let syncAgain = false;
+let syncAfterSave = false;
+
+/**
+ * Compares the open file with disk. Clean -> reload in place (cursor and
+ * scroll kept); unsaved edits -> "changed on disk" banner; gone -> banner.
+ * Runs one at a time; a save in flight defers it (its own write is not a
+ * change from elsewhere).
+ */
+async function syncOpen(): Promise<void> {
+  if (syncing) {
+    syncAgain = true;
+    return;
+  }
+  syncing = true;
+  try {
+    do {
+      syncAgain = false;
+      await syncOnce();
+    } while (syncAgain);
+  } finally {
+    syncing = false;
+  }
+}
+
+async function syncOnce(): Promise<void> {
+  if (saving.value) {
+    syncAfterSave = true;
+    return;
+  }
+  const open = current.value;
+  if (!open) {
+    return;
+  }
+  let doc: Awaited<ReturnType<DocumentSource['read']>>;
+  try {
+    doc = await store.read(open.meta.id);
+  } catch (error) {
+    if (
+      error instanceof NotFoundError &&
+      current.value?.meta.id === open.meta.id
+    ) {
+      diskState.value = 'removed';
+    }
+    return; // other failures (offline): leave things as they are
+  }
+  const now = current.value;
+  if (!now || now.meta.id !== open.meta.id || saving.value) {
+    return; // switched files or started saving meanwhile
+  }
+  if (doc.version === now.version) {
+    diskState.value = null;
+    return;
+  }
+  if (dirty.value) {
+    diskState.value = 'changed';
+    return;
+  }
+  batch(() => {
+    current.value = {
+      meta: doc.meta,
+      savedContent: doc.content,
+      version: doc.version,
+    };
+    reloadSource(doc.content);
+    diskState.value = null;
+  });
+}
+
+function onStoreChange(change: StoreChange): void {
+  scheduleRefresh();
+  const open = current.value;
+  if (change.kind === 'list' || !open) {
+    return;
+  }
+  if (change.kind === 'resync') {
+    void syncOpen();
+  } else if (change.id !== open.meta.id) {
+    // not the open file: the list refresh covers it
+  } else if (change.kind === 'removed') {
+    if (!saving.value) {
+      diskState.value = 'removed';
+    }
+  } else if (change.version !== null && change.version === open.version) {
+    // Our own save (or the same bytes back): nothing to do.
+    if (diskState.value === 'removed') {
+      diskState.value = null;
+    }
+  } else {
+    void syncOpen();
+  }
+}
+
+/** Banner "Keep mine": hide it; the next save asks (conflict dialog). */
+export function keepMine(): void {
+  diskState.value = null;
+}
+
+/** Banner "Reload": load the disk version, dropping unsaved edits. */
+export async function reloadFromDisk(): Promise<void> {
+  const open = current.value;
+  if (open) {
+    await openDocument(open.meta.id, { force: true });
+  }
+}
+
+/** Banner "Close" for a file deleted on disk: open another, or nothing. */
+export async function closeRemoved(): Promise<void> {
+  const open = current.value;
+  const next = documents.value.find((d) => d.id !== open?.meta.id);
+  if (next) {
+    history.replaceState(null, '', hrefFor(next.id));
+    await openDocument(next.id, { force: true });
+  } else {
+    closeDocument();
   }
 }
 
@@ -321,6 +503,7 @@ export async function deleteDocument(id: string): Promise<void> {
 function closeDocument(): void {
   batch(() => {
     current.value = null;
+    diskState.value = null;
     loadSource('');
   });
   history.replaceState(null, '', location.pathname + location.search);
@@ -350,7 +533,7 @@ export async function initWorkspace(): Promise<void> {
   }
   storeTitle.value = store.title;
   storeDescription.value = store.description;
-  store.subscribe(() => void refreshList());
+  store.subscribe(onStoreChange);
 
   try {
     await refreshList();

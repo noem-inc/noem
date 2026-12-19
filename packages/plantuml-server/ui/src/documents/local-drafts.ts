@@ -5,6 +5,7 @@ import {
   type DocumentSource,
   type LoadedDocument,
   NotFoundError,
+  type StoreChange,
 } from './types';
 
 /**
@@ -131,11 +132,11 @@ export class LocalDraftSource implements DocumentSource {
     localStorage.removeItem(bodyKey(id));
   }
 
-  subscribe(listener: () => void): () => void {
+  subscribe(listener: (change: StoreChange) => void): () => void {
     // `storage` fires in *other* tabs of the same origin.
     const onStorage = (event: StorageEvent) => {
       if (event.key === null || event.key.startsWith(INDEX_KEY)) {
-        listener();
+        listener({ kind: 'list' });
       }
     };
     window.addEventListener('storage', onStorage);

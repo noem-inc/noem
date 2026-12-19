@@ -4,9 +4,13 @@ import { keyLabel } from '../lib/platform';
 import { SAVE } from '../lib/shortcuts';
 import { RenameInput } from '../shell/RenameInput';
 import {
+  closeRemoved,
   current,
   dirty,
+  diskState,
+  keepMine,
   notice,
+  reloadFromDisk,
   renameDocument,
   save,
   saving,
@@ -80,6 +84,43 @@ export function EditorPane() {
             }}
           >
             ×
+          </button>
+        </div>
+      )}
+      {open && diskState.value === 'changed' && (
+        <div class={styles.disk} role="status">
+          <span>
+            Changed on disk. Your unsaved edits are kept; saving will ask before
+            replacing the other version.
+          </span>
+          <button
+            type="button"
+            class={styles.diskButton}
+            onClick={() => void reloadFromDisk()}
+          >
+            Reload
+          </button>
+          <button type="button" class={styles.diskButton} onClick={keepMine}>
+            Keep mine
+          </button>
+        </div>
+      )}
+      {open && diskState.value === 'removed' && (
+        <div class={styles.disk} role="status">
+          <span>Deleted or renamed on disk.</span>
+          <button
+            type="button"
+            class={styles.diskButton}
+            onClick={() => void save()}
+          >
+            Save to recreate
+          </button>
+          <button
+            type="button"
+            class={styles.diskButton}
+            onClick={() => void closeRemoved()}
+          >
+            Close
           </button>
         </div>
       )}

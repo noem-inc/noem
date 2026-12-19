@@ -59,8 +59,18 @@ export interface DocumentSource {
   /** `version`: delete only if unchanged since loaded (server mode). */
   delete(id: string, version?: string): Promise<void>;
   /** Notifies when documents change elsewhere (other tab, file watcher). */
-  subscribe(listener: () => void): () => void;
+  subscribe(listener: (change: StoreChange) => void): () => void;
 }
+
+/** What changed elsewhere (documents/server-events.ts, other tabs). */
+export type StoreChange =
+  /** The list may differ (folder changes, other tab's drafts). */
+  | { kind: 'list' }
+  /** A document now has this content version (null: unknown, differs). */
+  | { kind: 'changed'; id: string; version: string | null }
+  | { kind: 'removed'; id: string }
+  /** Changes may have been missed: re-check the list and the open one. */
+  | { kind: 'resync' };
 
 /** The document changed since it was opened. */
 export class ConflictError extends Error {

@@ -83,6 +83,31 @@ export function setSource(text: string): void {
 }
 
 /**
+ * Set by reloadSource: the editor should apply the next text change as a
+ * minimal edit, keeping cursor and scroll (read once by the editor).
+ */
+let keepView = false;
+export function takeKeepView(): boolean {
+  const value = keepView;
+  keepView = false;
+  return value;
+}
+
+/**
+ * The same document changed on disk: swap in the new text, keeping the
+ * editor's cursor / scroll and the current diagram until the new render.
+ */
+export function reloadSource(text: string): void {
+  if (text === source.peek()) {
+    return;
+  }
+  clearTimeout(timer);
+  keepView = true;
+  source.value = text;
+  void update(text);
+}
+
+/**
  * Replaces the text without the edit debounce (opening a document): clears
  * the previous document's diagram and renders right away.
  */

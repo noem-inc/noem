@@ -4,7 +4,14 @@ import { effect } from '@preact/signals';
 import { basicSetup } from 'codemirror';
 import { useEffect, useRef } from 'preact/hooks';
 
-import { errorLine, revealLine, setSource, source, status } from '../document';
+import {
+  errorLine,
+  revealLine,
+  setSource,
+  source,
+  status,
+  takeKeepView,
+} from '../document';
 import { theme } from '../theme';
 import styles from './Editor.module.css';
 import { editorTheme } from './editor-theme';
@@ -25,10 +32,10 @@ export function Editor() {
       return;
     }
     const darkMode = new Compartment();
-    const view = new EditorView({
-      parent,
-      state: EditorState.create({
-        doc: source.peek(),
+    // A fresh state per opened document: no undo history across files.
+    const createState = (doc: string) =>
+      EditorState.create({
+        doc,
         extensions: [
           basicSetup,
           // Tab indents; Esc then Tab moves focus out (CodeMirror default).
@@ -39,13 +46,15 @@ export function Editor() {
           darkMode.of(EditorView.darkTheme.of(theme.peek() === 'dark')),
           EditorView.contentAttributes.of({ 'aria-label': 'PlantUML source' }),
           EditorView.updateListener.of((update) => {
-            if (update.docChanged) {
-              setSource(update.state.doc.toString());
+            const text = update.state.doc.toString();
+            // Changes pushed in from `source` already match: no re-render.
+            if (update.docChanged && text !== source.peek()) {
+              setSource(text);
             }
           }),
         ],
-      }),
-    });
+      });
+    const view = new EditorView({ parent, state: createState(source.peek()) });
 
     const disposeTheme = effect(() => {
       view.dispatch({
@@ -54,14 +63,26 @@ export function Editor() {
         ),
       });
     });
-    // External document changes (opening another draft / file) replace the
-    // editor content; our own edits already match and are skipped.
+    // External document changes replace the editor content; our own edits
+    // already match and are skipped. Opening another document resets the
+    // view; a reload of the same file (changed on disk) is applied as the
+    // smallest edit, so CodeMirror keeps the cursor and scroll position.
     const disposeSource = effect(() => {
       const text = source.value;
-      if (text !== view.state.doc.toString()) {
-        view.dispatch({
-          changes: { from: 0, to: view.state.doc.length, insert: text },
-        });
+      const current = view.state.doc.toString();
+      const keep = takeKeepView();
+      if (text === current) {
+        return;
+      }
+      if (keep) {
+        view.dispatch({ changes: minimalChange(current, text) });
+      } else {
+        const hadFocus = view.hasFocus;
+        view.setState(createState(text));
+        view.dispatch({ effects: setErrorLine.of(errorLine.peek() ?? null) });
+        if (hadFocus) {
+          view.focus();
+        }
       }
     });
 
@@ -94,4 +115,28 @@ export function Editor() {
   }, []);
 
   return <div ref={host} class={styles.editor} />;
+}
+
+/** The single replaced range between two texts (common prefix / suffix). */
+function minimalChange(
+  from: string,
+  to: string,
+): { from: number; to: number; insert: string } {
+  let start = 0;
+  const max = Math.min(from.length, to.length);
+  while (start < max && from[start] === to[start]) {
+    start++;
+  }
+  let end = 0;
+  while (
+    end < max - start &&
+    from[from.length - 1 - end] === to[to.length - 1 - end]
+  ) {
+    end++;
+  }
+  return {
+    from: start,
+    to: from.length - end,
+    insert: to.slice(start, to.length - end),
+  };
 }
