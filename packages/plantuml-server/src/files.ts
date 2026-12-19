@@ -1,9 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { constants, type Stats } from 'node:fs';
 import {
   chmod,
   lstat,
   mkdir,
-  readFile,
+  open,
   realpath,
   rename,
   stat,
@@ -65,6 +66,43 @@ export interface FileContent extends FileVersion {
 
 const decoder = new TextDecoder('utf-8', { fatal: true });
 
+// Non-blocking so a named pipe cannot hang the open; no-follow so a symlink
+// swapped in after resolveInRoot is refused. Both are 0 (absent) on Windows.
+const READ_FLAGS =
+  constants.O_RDONLY |
+  (constants.O_NONBLOCK ?? 0) |
+  (constants.O_NOFOLLOW ?? 0);
+
+export type OpenedFile =
+  | { kind: 'file'; bytes: Buffer; info: Stats }
+  | { kind: 'too-large'; info: Stats }
+  | { kind: 'not-file'; info: Stats };
+
+/**
+ * Checks and reads a file through one handle, so the file that was checked
+ * (type, size) is the file that is read, even if the path changes between.
+ * A directory reports `not-file` (Windows refuses to open one: EISDIR).
+ */
+export async function readRegularFile(realPath: string): Promise<OpenedFile> {
+  const handle = await open(realPath, READ_FLAGS);
+  try {
+    const info = await handle.stat();
+    if (!info.isFile()) {
+      return { kind: 'not-file', info };
+    }
+    if (info.size > MAX_FILE_BYTES) {
+      return { kind: 'too-large', info };
+    }
+    const bytes = await handle.readFile();
+    // It may have grown since the stat.
+    return bytes.length > MAX_FILE_BYTES
+      ? { kind: 'too-large', info }
+      : { kind: 'file', bytes, info };
+  } finally {
+    await handle.close();
+  }
+}
+
 async function readExisting(
   realPath: string,
   relPath: string,
@@ -73,17 +111,26 @@ async function readExisting(
   mode: number;
   mtime: number;
 }> {
-  const info = await stat(realPath);
-  if (!info.isFile()) {
+  const opened = await readRegularFile(realPath).catch((error) => {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT' || code === 'ENOTDIR' || code === 'ELOOP') {
+      throw new FileError(404, `"${relPath}" was not found.`);
+    }
+    if (code === 'EISDIR') {
+      throw new FileError(404, `"${relPath}" is not a file.`);
+    }
+    throw error;
+  });
+  if (opened.kind === 'not-file') {
     throw new FileError(404, `"${relPath}" is not a file.`);
   }
-  if (info.size > MAX_FILE_BYTES) {
+  if (opened.kind === 'too-large') {
     throw new FileError(413, `"${relPath}" is larger than 5 MB.`);
   }
   return {
-    bytes: await readFile(realPath),
-    mode: info.mode & 0o7777,
-    mtime: Math.round(info.mtimeMs),
+    bytes: opened.bytes,
+    mode: opened.info.mode & 0o7777,
+    mtime: Math.round(opened.info.mtimeMs),
   };
 }
 

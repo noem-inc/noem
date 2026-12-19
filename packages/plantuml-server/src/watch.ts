@@ -1,8 +1,7 @@
 import { type FSWatcher, watch } from 'node:fs';
-import { readFile, stat } from 'node:fs/promises';
 import { extname, sep } from 'node:path';
 
-import { etagOf, MAX_FILE_BYTES } from './files.js';
+import { etagOf, readRegularFile } from './files.js';
 import { PathError, resolveInRoot } from './paths.js';
 import { isDiagramPath } from './scan.js';
 
@@ -63,19 +62,19 @@ async function check(rootDir: string, relPath: string): Promise<Check> {
     return { kind: 'other' }; // symlink escaping the root: never listed
   }
   try {
-    const info = await stat(real);
-    if (info.isDirectory()) {
-      return { kind: 'dir' };
+    const opened = await readRegularFile(real);
+    if (opened.kind === 'not-file') {
+      return opened.info.isDirectory() ? { kind: 'dir' } : { kind: 'other' };
     }
-    if (!info.isFile()) {
-      return { kind: 'other' };
-    }
-    if (info.size > MAX_FILE_BYTES) {
+    if (opened.kind === 'too-large') {
       return { kind: 'file', etag: null };
     }
-    return { kind: 'file', etag: etagOf(await readFile(real)) };
+    return { kind: 'file', etag: etagOf(opened.bytes) };
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'EISDIR') {
+      return { kind: 'dir' }; // Windows cannot open a directory
+    }
     return code === 'ENOENT' || code === 'ENOTDIR'
       ? { kind: 'missing' }
       : { kind: 'other' };
