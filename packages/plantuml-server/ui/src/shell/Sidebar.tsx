@@ -1,11 +1,137 @@
+import { useSignal } from '@preact/signals';
+
+import type { DocumentMeta } from '../documents/types';
+import { newShortcut } from '../lib/platform';
+import { now, relativeTime } from '../lib/relative-time';
+import {
+  current,
+  deleteDocument,
+  dirty,
+  documents,
+  hrefFor,
+  newDocument,
+  renameDocument,
+  renamingId,
+  storeDescription,
+} from '../workspace';
+import { RenameInput } from './RenameInput';
 import styles from './Sidebar.module.css';
 
-/** Placeholder: the drafts / diagram list lands in 2d. */
-export function Sidebar() {
+function DraftItem({ doc }: { doc: DocumentMeta }) {
+  const active = current.value?.meta.id === doc.id;
+
+  if (renamingId.value === doc.id) {
+    return (
+      <li class={styles.item} data-active={active}>
+        <RenameInput
+          name={doc.name}
+          class={styles.renameInput}
+          onRename={(name) => void renameDocument(doc.id, name)}
+          onDone={() => {
+            renamingId.value = null;
+          }}
+        />
+      </li>
+    );
+  }
+
   return (
-    <nav class={styles.sidebar} aria-label="Diagrams">
-      <h2 class={styles.heading}>Drafts</h2>
-      <p class={styles.empty}>Draft list coming soon.</p>
+    <li class={styles.item} data-active={active}>
+      <a
+        class={styles.link}
+        href={hrefFor(doc.id)}
+        aria-current={active ? 'page' : undefined}
+        onDblClick={(event) => {
+          event.preventDefault();
+          renamingId.value = doc.id;
+        }}
+      >
+        <span class={styles.name}>
+          {doc.name}
+          {active && dirty.value && (
+            <span class={styles.dirty} title="Unsaved changes">
+              {' '}
+              ●
+            </span>
+          )}
+        </span>
+        <span class={styles.time}>
+          {relativeTime(doc.updatedAt, now.value)}
+        </span>
+      </a>
+      <span class={styles.actions}>
+        <button
+          type="button"
+          class={styles.action}
+          title="Rename"
+          aria-label={`Rename ${doc.name}`}
+          onClick={() => {
+            renamingId.value = doc.id;
+          }}
+        >
+          ✎
+        </button>
+        <button
+          type="button"
+          class={styles.action}
+          title="Delete"
+          aria-label={`Delete ${doc.name}`}
+          onClick={() => {
+            if (confirm(`Delete "${doc.name}"? This cannot be undone.`)) {
+              void deleteDocument(doc.id);
+            }
+          }}
+        >
+          ×
+        </button>
+      </span>
+    </li>
+  );
+}
+
+/** Draft list: filter, new, open (links), rename, delete. */
+export function Sidebar() {
+  const filter = useSignal('');
+  const query = filter.value.trim().toLowerCase();
+  const shown = query
+    ? documents.value.filter((d) => d.name.toLowerCase().includes(query))
+    : documents.value;
+
+  return (
+    <nav class={styles.sidebar} aria-label="Drafts">
+      <div class={styles.header}>
+        <h2 class={styles.heading}>Drafts</h2>
+        <button
+          type="button"
+          class={styles.newButton}
+          title={`New draft (${newShortcut})`}
+          aria-keyshortcuts="Control+Alt+N"
+          onClick={() => void newDocument()}
+        >
+          + New
+        </button>
+      </div>
+      <p class={styles.hint}>{storeDescription.value}</p>
+      <input
+        type="search"
+        class={styles.filter}
+        placeholder="Filter drafts"
+        aria-label="Filter drafts"
+        value={filter.value}
+        onInput={(event) => {
+          filter.value = event.currentTarget.value;
+        }}
+      />
+      <ul class={styles.list}>
+        {shown.map((doc) => (
+          <DraftItem key={doc.id} doc={doc} />
+        ))}
+      </ul>
+      {shown.length === 0 && (
+        <p class={styles.hint}>
+          {query ? 'No drafts match.' : 'No drafts yet.'}
+        </p>
+      )}
     </nav>
   );
 }

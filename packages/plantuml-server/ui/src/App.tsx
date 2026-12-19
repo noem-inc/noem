@@ -1,4 +1,4 @@
-import { Editor } from './editor/Editor';
+import { EditorPane } from './editor/EditorPane';
 import { Preview } from './preview/Preview';
 import { AppShell } from './shell/AppShell';
 import { Sidebar } from './shell/Sidebar';
@@ -10,7 +10,7 @@ export function App() {
       <SplitPane
         id="editor-preview"
         label="Resize editor and preview"
-        first={<Editor />}
+        first={<EditorPane />}
         second={<Preview />}
       />
     </AppShell>

@@ -1,15 +1,10 @@
-import { computed, signal } from '@preact/signals';
+import { batch, computed, signal } from '@preact/signals';
 
 import { Renderer } from './render/client';
 import { type DiagramError, parseErrorImage } from './render/error-image';
 
-// Temporary single-document state (Phase 1 PoC). 2d replaces the single
-// document with drafts / server files.
-
-const SAMPLE = `@startuml
-Alice -> Bob : Hello
-Bob --> Alice : Hi!
-@enduml`;
+// The text being edited and its render state. Which document it belongs to
+// (and saving it) is workspace.ts's job.
 
 const RENDER_DELAY_MS = 300;
 
@@ -20,7 +15,7 @@ export type RenderStatus =
 
 const renderer = new Renderer();
 
-export const source = signal(SAMPLE);
+export const source = signal('');
 /** Last successfully rendered diagram (kept while the source has errors). */
 export const svg = signal('');
 /** PlantUML's error image, shown only while there is no good diagram yet. */
@@ -87,11 +82,17 @@ export function setSource(text: string): void {
   timer = setTimeout(() => void update(text), RENDER_DELAY_MS);
 }
 
-/** `@startuml <name>` -> file-name-safe name, else "diagram". */
-export const diagramName = computed(() => {
-  const match = /^\s*@start\w+[ \t]+([^\s(]+)/m.exec(source.value);
-  const name = match?.[1]?.replace(/[^\w.-]+/g, '-');
-  return name || 'diagram';
-});
-
-void update(source.value);
+/**
+ * Replaces the text without the edit debounce (opening a document): clears
+ * the previous document's diagram and renders right away.
+ */
+export function loadSource(text: string): void {
+  clearTimeout(timer);
+  batch(() => {
+    source.value = text;
+    svg.value = '';
+    errorSvg.value = '';
+    status.value = { kind: 'idle' };
+  });
+  void update(text);
+}

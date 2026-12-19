@@ -1,4 +1,4 @@
-import { Compartment, EditorState, Prec } from '@codemirror/state';
+import { Compartment, EditorState } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { effect } from '@preact/signals';
 import { basicSetup } from 'codemirror';
@@ -12,16 +12,12 @@ import { errorLine as errorLineExtension, setErrorLine } from './error-line';
 import { indentKeymap } from './indent';
 import { plantuml } from './plantuml-language';
 
-interface EditorProps {
-  /** Cmd/Ctrl+S. The browser's "save page" is always suppressed. */
-  onSave?: () => void;
-}
-
-/** CodeMirror editor bound to the current document's source. */
-export function Editor({ onSave }: EditorProps) {
+/**
+ * CodeMirror editor bound to the current document's source. Cmd/Ctrl+S is
+ * handled page-wide (workspace.ts), not here.
+ */
+export function Editor() {
   const host = useRef<HTMLDivElement>(null);
-  const onSaveRef = useRef(onSave);
-  onSaveRef.current = onSave;
 
   useEffect(() => {
     const parent = host.current;
@@ -34,18 +30,6 @@ export function Editor({ onSave }: EditorProps) {
       state: EditorState.create({
         doc: source.peek(),
         extensions: [
-          Prec.high(
-            keymap.of([
-              {
-                key: 'Mod-s',
-                preventDefault: true,
-                run: () => {
-                  onSaveRef.current?.();
-                  return true;
-                },
-              },
-            ]),
-          ),
           basicSetup,
           // Tab indents; Esc then Tab moves focus out (CodeMirror default).
           keymap.of(indentKeymap),

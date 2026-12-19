@@ -1,13 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
-import {
-  diagramName,
-  errorSvg,
-  rendering,
-  revealLine,
-  status,
-  svg,
-} from '../document';
+import { errorSvg, rendering, revealLine, status, svg } from '../document';
+import { diagramName } from '../workspace';
 import { downloadPng, downloadSvg, svgSize } from './export';
 import styles from './Preview.module.css';
 import { clampZoom, fitZoom, manualZoom, nextStep, zoomMode } from './zoom';

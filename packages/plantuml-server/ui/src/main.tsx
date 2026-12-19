@@ -4,6 +4,7 @@ import './theme';
 import { render } from 'preact';
 
 import { App } from './App';
+import { initWorkspace } from './workspace';
 
 const root = document.getElementById('app');
 if (!root) {
@@ -11,3 +12,4 @@ if (!root) {
 }
 
 render(<App />, root);
+void initWorkspace();
