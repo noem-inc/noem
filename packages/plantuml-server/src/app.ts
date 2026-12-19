@@ -6,10 +6,13 @@ import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 
 import {
+  createTextFile,
   FileError,
   MAX_FILE_BYTES,
   readTextFile,
+  renameTextFile,
   saveTextFile,
+  trashTextFile,
 } from './files.js';
 import { scanRoot } from './scan.js';
 import { apiGuard, hostGuard, securityHeaders } from './security.js';
@@ -46,6 +49,18 @@ function filePath(c: Context): string {
     throw new FileError(400, 'Malformed path encoding.');
   }
 }
+
+/** Request body as a JSON object (400 otherwise). */
+async function jsonBody(c: Context): Promise<Record<string, unknown>> {
+  const body: unknown = await c.req.json().catch(() => null);
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new FileError(400, 'Body must be a JSON object.');
+  }
+  return body as Record<string, unknown>;
+}
+
+const encodePath = (path: string) =>
+  path.split('/').map(encodeURIComponent).join('/');
 
 /**
  * The HTTP app: JSON API under /api, the built UI everywhere else. Pure
@@ -86,31 +101,65 @@ export function createApp({
     return c.text(file.content);
   });
 
-  // Save: JSON { content }, If-Match required (see files.ts).
-  api.put(
-    '/files/*',
-    bodyLimit({
-      // JSON escaping can grow the text; the decoded size is checked again.
-      maxSize: MAX_FILE_BYTES * 2,
-      onError: (c) => c.json({ error: 'Request body too large' }, 413),
-    }),
-    async (c) => {
-      const path = filePath(c);
-      const body = await c.req.json().catch(() => null);
-      const content = (body as { content?: unknown } | null)?.content;
-      if (typeof content !== 'string') {
-        throw new FileError(400, 'Body must be JSON { "content": string }.');
-      }
-      const saved = await saveTextFile(
-        rootDir,
-        path,
-        content,
-        c.req.header('if-match'),
+  // JSON escaping can grow the text; the decoded size is checked again.
+  const limit = bodyLimit({
+    maxSize: MAX_FILE_BYTES * 2,
+    onError: (c) => c.json({ error: 'Request body too large' }, 413),
+  });
+
+  // Create: JSON { dir, name, content } -> 201 (409 if the name is taken).
+  api.post('/files', limit, async (c) => {
+    const body = await jsonBody(c);
+    const { dir = '', name, content = '' } = body;
+    if (
+      typeof dir !== 'string' ||
+      typeof name !== 'string' ||
+      typeof content !== 'string'
+    ) {
+      throw new FileError(
+        400,
+        'Body must be JSON { "dir": string, "name": string, "content": string }.',
       );
-      c.header('ETag', saved.etag);
-      return c.json(saved);
-    },
-  );
+    }
+    const created = await createTextFile(rootDir, { dir, name, content });
+    c.header('ETag', created.etag);
+    c.header('Location', `/api/files/${encodePath(created.path)}`);
+    return c.json(created, 201);
+  });
+
+  // Rename within the folder: JSON { name }.
+  api.patch('/files/*', limit, async (c) => {
+    const { name } = await jsonBody(c);
+    if (typeof name !== 'string') {
+      throw new FileError(400, 'Body must be JSON { "name": string }.');
+    }
+    const renamed = await renameTextFile(rootDir, filePath(c), name);
+    c.header('ETag', renamed.etag);
+    return c.json(renamed);
+  });
+
+  // Delete = move to the OS trash; If-Match required.
+  api.delete('/files/*', async (c) => {
+    await trashTextFile(rootDir, filePath(c), c.req.header('if-match'));
+    return c.body(null, 204);
+  });
+
+  // Save: JSON { content }, If-Match required (see files.ts).
+  api.put('/files/*', limit, async (c) => {
+    const path = filePath(c);
+    const { content } = await jsonBody(c);
+    if (typeof content !== 'string') {
+      throw new FileError(400, 'Body must be JSON { "content": string }.');
+    }
+    const saved = await saveTextFile(
+      rootDir,
+      path,
+      content,
+      c.req.header('if-match'),
+    );
+    c.header('ETag', saved.etag);
+    return c.json(saved);
+  });
 
   api.all('*', (c) => c.json({ error: 'Not found' }, 404));
   app.route('/api', api);

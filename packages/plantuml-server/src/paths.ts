@@ -65,7 +65,9 @@ export async function resolveInRoot(
     try {
       real = await realpath(probe);
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      // ENOTDIR: a path segment is a file ("a.puml/x"): also "not there".
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== 'ENOENT' && code !== 'ENOTDIR') {
         throw error;
       }
       if (mustExist) {
