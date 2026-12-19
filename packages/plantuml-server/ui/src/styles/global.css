@@ -41,6 +41,7 @@
   --editor-match: #d6e4ff;
   --editor-search: #fff1b8;
   --editor-search-border: #e2c044;
+  --editor-error-line: #fdecec;
 
   --syn-comment: #8c8fa1;
   --syn-directive: #d20f39;
@@ -80,6 +81,7 @@
   --editor-match: #2f3b55;
   --editor-search: #4a4122;
   --editor-search-border: #8a7a3a;
+  --editor-error-line: #3a1d1f;
 
   --syn-comment: #7f849c;
   --syn-directive: #f38ba8;

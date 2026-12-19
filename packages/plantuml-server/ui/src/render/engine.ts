@@ -6,6 +6,23 @@ import wasmUrl from '@plantuml/core/plantuml.wasm?url';
 
 export type Engine = typeof import('@plantuml/core/plantuml-wasm.js');
 
+// Why an include failed only reaches the console from inside the engine (the
+// error image just says "cannot include ..."). Loader failures are recorded
+// here and handed to the UI with the next render result.
+const loaderNotes = new Set<string>();
+
+/** Returns and clears the loader failures recorded since the last call. */
+export function takeLoaderNotes(): string[] {
+  const notes = [...loaderNotes];
+  loaderNotes.clear();
+  return notes;
+}
+
+function fail(err: (message: string) => void, message: string): void {
+  loaderNotes.add(message);
+  err(message);
+}
+
 // The engine and its companion bundles talk through PLANTUML_* globals.
 const g = globalThis as unknown as Record<string, unknown>;
 
@@ -51,12 +68,13 @@ g.PLANTUML_STDLIB_LOADER = (
   const pack = stdlibPacks[name];
   const load = bundles[name] ?? (pack ? () => loadScript(pack) : undefined);
   if (!load) {
-    err(`PlantUML library "${name.replace(/\.min\.js$/, '')}" is not bundled`);
+    const lib = name.replace(/\.min\.js$/, '');
+    fail(err, `The PlantUML library "${lib}" is not bundled with this app.`);
     return;
   }
   load().then(
     () => ok(),
-    (error: unknown) => err(String(error)),
+    (error: unknown) => fail(err, `Could not load ${name}: ${String(error)}`),
   );
 };
 
@@ -67,7 +85,10 @@ g.PLANTUML_FILE_LOADER = (
   _ok: (id: string, text: string) => void,
   err: (message: string) => void,
 ): void => {
-  err(`cannot include "${path}": local includes need server mode`);
+  fail(
+    err,
+    `Cannot include "${path}": local files are only available when running the server.`,
+  );
 };
 
 export async function loadEngine(): Promise<Engine> {

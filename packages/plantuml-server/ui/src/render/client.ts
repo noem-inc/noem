@@ -1,19 +1,28 @@
 import type { Engine } from './engine';
 
 export type RenderResult =
-  | { ok: true; svg: string; ms: number }
-  | { ok: false; error: string; ms: number };
+  | { ok: true; svg: string; ms: number; notes: string[] }
+  | { ok: false; error: string; ms: number; notes: string[] };
+
+interface LoadedEngine {
+  engine: Engine;
+  takeLoaderNotes: () => string[];
+}
 
 /**
  * Renders PlantUML source to SVG. Latest-wins: one render runs at a time;
  * while it runs, a newer request replaces the waiting one, and every
  * superseded request resolves with `null`.
  *
+ * `ok: true` means the engine produced an SVG, which may still be PlantUML's
+ * error image (see error-image.ts). `ok: false` is an engine failure.
+ * `notes` are include/library loader failures seen during the render.
+ *
  * The engine is loaded lazily on first use. It needs the DOM, so it runs on
  * the main thread; this class is the seam if it ever moves into an iframe.
  */
 export class Renderer {
-  #engine: Promise<Engine> | undefined;
+  #engine: Promise<LoadedEngine> | undefined;
   #running = false;
   #waiting:
     | {
@@ -34,9 +43,12 @@ export class Renderer {
     });
   }
 
-  #loadEngine(): Promise<Engine> {
+  #loadEngine(): Promise<LoadedEngine> {
     if (!this.#engine) {
-      this.#engine = import('./engine').then((m) => m.loadEngine());
+      this.#engine = import('./engine').then(async (m) => ({
+        engine: await m.loadEngine(),
+        takeLoaderNotes: m.takeLoaderNotes,
+      }));
       this.#engine.catch(() => {
         this.#engine = undefined; // allow a retry
       });
@@ -55,13 +67,20 @@ export class Renderer {
         this.#waiting = undefined;
         const start = performance.now();
         try {
-          const engine = await this.#loadEngine();
-          resolve(await renderOnce(engine, source, dark, start));
+          const { engine, takeLoaderNotes } = await this.#loadEngine();
+          takeLoaderNotes(); // drop notes from earlier renders
+          const result = await renderOnce(engine, source, dark);
+          resolve({
+            ...result,
+            ms: performance.now() - start,
+            notes: takeLoaderNotes(),
+          });
         } catch (error) {
           resolve({
             ok: false,
             error: String(error),
             ms: performance.now() - start,
+            notes: [],
           });
         }
       }
@@ -75,13 +94,12 @@ function renderOnce(
   engine: Engine,
   source: string,
   dark: boolean,
-  start: number,
-): Promise<RenderResult> {
+): Promise<{ ok: true; svg: string } | { ok: false; error: string }> {
   return new Promise((resolve) => {
     engine.renderToString(
       source.split(/\r?\n/),
-      (svg) => resolve({ ok: true, svg, ms: performance.now() - start }),
-      (error) => resolve({ ok: false, error, ms: performance.now() - start }),
+      (svg) => resolve({ ok: true, svg }),
+      (error) => resolve({ ok: false, error }),
       { dark },
     );
   });

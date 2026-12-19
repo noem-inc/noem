@@ -4,10 +4,11 @@ import { effect } from '@preact/signals';
 import { basicSetup } from 'codemirror';
 import { useEffect, useRef } from 'preact/hooks';
 
-import { setSource, source } from '../document';
+import { errorLine, revealLine, setSource, source, status } from '../document';
 import { theme } from '../theme';
 import styles from './Editor.module.css';
 import { editorTheme } from './editor-theme';
+import { errorLine as errorLineExtension, setErrorLine } from './error-line';
 import { indentKeymap } from './indent';
 import { plantuml } from './plantuml-language';
 
@@ -49,6 +50,7 @@ export function Editor({ onSave }: EditorProps) {
           // Tab indents; Esc then Tab moves focus out (CodeMirror default).
           keymap.of(indentKeymap),
           plantuml(),
+          errorLineExtension(),
           editorTheme,
           darkMode.of(EditorView.darkTheme.of(theme.peek() === 'dark')),
           EditorView.contentAttributes.of({ 'aria-label': 'PlantUML source' }),
@@ -79,9 +81,30 @@ export function Editor({ onSave }: EditorProps) {
       }
     });
 
+    // Re-applied after every render (status changes each time), not only when
+    // the line number changes: replacing the text drops the old decoration.
+    const disposeErrorLine = effect(() => {
+      status.value;
+      view.dispatch({ effects: setErrorLine.of(errorLine.peek() ?? null) });
+    });
+    const disposeReveal = effect(() => {
+      const request = revealLine.value;
+      if (!request || request.line > view.state.doc.lines) {
+        return;
+      }
+      const line = view.state.doc.line(request.line);
+      view.dispatch({
+        selection: { anchor: line.from },
+        effects: EditorView.scrollIntoView(line.from, { y: 'center' }),
+      });
+      view.focus();
+    });
+
     return () => {
       disposeTheme();
       disposeSource();
+      disposeErrorLine();
+      disposeReveal();
       view.destroy();
     };
   }, []);
