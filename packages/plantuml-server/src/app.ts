@@ -3,6 +3,7 @@ import { sep } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 
+import { scanRoot } from './scan.js';
 import { apiGuard, hostGuard, securityHeaders } from './security.js';
 
 export interface AppOptions {
@@ -51,6 +52,7 @@ export function createApp({
   api.get('/health', (c) =>
     c.json<HealthResponse>({ mode: 'server', root: rootDir, version }),
   );
+  api.get('/diagrams', async (c) => c.json(await scanRoot(rootDir)));
   api.all('*', (c) => c.json({ error: 'Not found' }, 404));
   app.route('/api', api);
 
