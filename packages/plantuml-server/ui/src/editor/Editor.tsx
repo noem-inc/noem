@@ -5,6 +5,7 @@ import { basicSetup } from 'codemirror';
 import { useEffect, useRef } from 'preact/hooks';
 
 import {
+  cursor,
   errorLine,
   revealLine,
   setSource,
@@ -58,6 +59,16 @@ export function Editor() {
             if (update.docChanged && text !== source.peek()) {
               setSource(text);
             }
+            const { doc, selection } = update.state;
+            const { line, typing } = cursor.peek();
+            const now = doc.lineAt(selection.main.head).number;
+            if (update.docChanged) {
+              if (now !== line || !typing) {
+                cursor.value = { line: now, typing: true };
+              }
+            } else if (update.selectionSet) {
+              cursor.value = { line: now, typing: false };
+            }
           }),
         ],
       });
@@ -86,6 +97,7 @@ export function Editor() {
       } else {
         const hadFocus = view.hasFocus;
         view.setState(createState(text));
+        cursor.value = { line: 1, typing: false };
         view.dispatch({ effects: setErrorLine.of(errorLine.peek() ?? null) });
         if (hadFocus) {
           view.focus();

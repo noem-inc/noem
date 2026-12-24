@@ -1,4 +1,4 @@
-import type { DiagramElement } from './source-line';
+import { type DiagramElement, findSourceSpot } from './source-line';
 
 /** Finding diagram elements under the pointer, and what the engine's SVG
  * says about them (`data-source-line` and friends). */
@@ -88,6 +88,29 @@ export function describeElement(
     names: ends.map(named),
     position: { index: order.indexOf(element.id), count: order.length },
   };
+}
+
+/** The elements each source line (from 1) leads to: a click, backwards. */
+export function elementsByLine(
+  paper: Element,
+  source: string,
+): Map<number, Element[]> {
+  const lines = new Map<number, Element[]>();
+  for (const element of paper.querySelectorAll(ELEMENT)) {
+    // Sequence messages also have an empty copy.
+    const spot =
+      element.childElementCount > 0 &&
+      findSourceSpot(source, describeElement(paper, element));
+    if (spot) {
+      const elements = lines.get(spot.line);
+      if (elements) {
+        elements.push(element);
+      } else {
+        lines.set(spot.line, [element]);
+      }
+    }
+  }
+  return lines;
 }
 
 function endsOf(element: Element): [string, string] | null {

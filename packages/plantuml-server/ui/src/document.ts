@@ -42,6 +42,15 @@ export const revealLine = signal<{
   column?: number;
 } | null>(null);
 
+/**
+ * Line of the editor's cursor (from 1); a new object each time the cursor is
+ * placed. `typing`: it is there because the text changed.
+ */
+export const cursor = signal<{ line: number; typing: boolean }>({
+  line: 1,
+  typing: false,
+});
+
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 function withNotes(error: DiagramError, notes: string[]): DiagramError {

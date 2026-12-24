@@ -145,6 +145,11 @@
   filter: drop-shadow(0 0 2px var(--accent));
 }
 
+/* From the editor's current line; stronger than hovering. */
+.canvas [data-current] {
+  filter: drop-shadow(0 0 2px var(--accent)) drop-shadow(0 0 4px var(--accent));
+}
+
 .canvas a {
   cursor: pointer;
 }

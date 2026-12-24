@@ -44,7 +44,9 @@ Ctrl+C stops the server (press it twice to force).
 - **Click to source**: click an element or arrow in the diagram to jump to its
   line in the editor. Works for sequence, class, component, use case, state
   and object diagrams, and for library macros such as C4 and AWS; activity
-  diagrams and mind maps have no line information.
+  diagrams and mind maps have no line information. The other way around, the
+  elements drawn by the editor's current line are highlighted and scrolled into
+  view.
 - **Copy code**: copies the editor's text (unsaved edits too) with local
   includes and themes inlined, so it renders in any PlantUML editor.
   Standard-library and URL includes are kept as they are.

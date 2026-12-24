@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 import {
+  cursor,
   errorSvg,
   rendering,
   revealLine,
@@ -16,9 +17,10 @@ import {
   errorDocument,
   openAtLine,
 } from '../workspace';
-import { describeElement, elementAt } from './diagram-target';
+import { describeElement, elementAt, elementsByLine } from './diagram-target';
 import { downloadPng, downloadSvg, svgSize } from './export';
 import styles from './Preview.module.css';
+import { scrollIntoCanvas } from './scroll';
 import { findSourceSpot } from './source-line';
 import { clampZoom, fitZoom, manualZoom, nextStep, zoomMode } from './zoom';
 
@@ -284,6 +286,50 @@ export function Preview() {
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
+  // Marks what the editor's current line draws, and scrolls to it when the
+  // cursor was placed there (not while typing). An outdated diagram keeps its
+  // marks until the next render, and loses them if that fails.
+  const byLine = useRef<
+    | { svg: string; source: string; elements: Map<number, Element[]> }
+    | undefined
+  >(undefined);
+  const marked = useRef<Element[]>([]);
+  /** Last cursor position dealt with: each one scrolls at most once. */
+  const scrolledFor = useRef<unknown>(null);
+  const place = cursor.value;
+  const busy = rendering.value;
+  const good = status.value.kind === 'ok';
+  useEffect(() => {
+    if (busy || !paper.current || !canvas.current) {
+      return;
+    }
+    let elements: Element[] = [];
+    if (good) {
+      const text = source.peek();
+      if (byLine.current?.svg !== shown || byLine.current.source !== text) {
+        byLine.current = {
+          svg: shown,
+          source: text,
+          elements: elementsByLine(paper.current, text),
+        };
+      }
+      elements = byLine.current.elements.get(place.line) ?? [];
+    }
+    for (const element of marked.current) {
+      element.removeAttribute('data-current');
+    }
+    for (const element of elements) {
+      element.setAttribute('data-current', '');
+    }
+    marked.current = elements;
+    if (scrolledFor.current !== place) {
+      scrolledFor.current = place;
+      if (!place.typing) {
+        scrollIntoCanvas(canvas.current, elements);
+      }
+    }
+  }, [shown, busy, good, place]);
+
   /** The element at a point that leads to a source line, and that line. */
   const targetAt = (x: number, y: number) => {
     const element = paper.current && elementAt(paper.current, x, y);
@@ -361,6 +407,9 @@ export function Preview() {
         const target = targetAt(startX, startY);
         if (target) {
           revealLine.value = target.spot;
+          // The editor has moved its cursor by now. What was clicked is in
+          // view: do not scroll it away from the pointer.
+          scrolledFor.current = cursor.peek();
         }
       }
     };

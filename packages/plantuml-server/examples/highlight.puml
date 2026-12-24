@@ -1,0 +1,67 @@
+@startuml highlight
+' Tall and wide on purpose. Press 1:1 above the diagram, then move the cursor
+' through these lines: the matching shape lights up and scrolls into view.
+' Comment lines and blank lines highlight nothing.
+
+actor Customer
+cloud "Edge" as edge {
+  [CDN] as cdn
+  [Firewall] as firewall
+}
+node "Web tier" as webtier {
+  [Storefront] as storefront
+  [Admin site] as adminsite
+  [Partner portal] as portal
+}
+node "Services" as services {
+  [Catalog] as catalog
+  [Orders] as orders
+  [Payments] as payments
+  [Shipping] as shipping
+  [Notifications] as notifications
+}
+queue "Event bus" as bus
+node "Workers" as workers {
+  [Invoicing] as invoicing
+  [Search indexer] as indexer
+  [Reporting] as reporting
+}
+database "Catalog DB" as catalogdb
+database "Orders DB" as ordersdb
+database "Warehouse" as warehouse
+storage "Archive" as archive
+
+' From top to bottom
+Customer --> cdn : opens the shop
+cdn --> firewall
+firewall --> storefront
+firewall --> adminsite
+firewall --> portal
+storefront --> catalog : browse
+storefront --> orders : check out
+adminsite --> catalog : edit
+portal --> orders : bulk order
+
+' Two arrows between the same shapes: each line has its own
+catalog --> catalogdb : reads
+catalog --> catalogdb : writes
+orders --> ordersdb
+orders --> payments : charge
+payments --> bus : paid
+orders --> bus : ordered
+shipping --> bus : shipped
+bus --> notifications : tell the customer
+bus --> invoicing
+bus --> indexer
+bus --> reporting
+reporting --> warehouse
+warehouse --> archive : after a year
+
+note right of archive : The far end: a good jump from line 6
+
+' One line, several shapes: put the cursor on the !foreach line
+!foreach $region in ["emea", "apac", "amer"]
+component $region
+archive --> $region
+!endfor
+@enduml
