@@ -1,4 +1,4 @@
-import { Compartment, EditorState } from '@codemirror/state';
+import { Compartment, EditorSelection, EditorState } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { effect } from '@preact/signals';
 import { basicSetup } from 'codemirror';
@@ -105,9 +105,17 @@ export function Editor() {
         return;
       }
       const line = view.state.doc.line(request.line);
+      const { text = '' } = request;
+      // -1: the line changed since it was searched (unsaved edits).
+      const index = line.text.indexOf(text);
+      const from = line.from + Math.max(0, index);
+      const range = EditorSelection.range(
+        from,
+        index === -1 ? from : from + text.length,
+      );
       view.dispatch({
-        selection: { anchor: line.from },
-        effects: EditorView.scrollIntoView(line.from, { y: 'center' }),
+        selection: range,
+        effects: EditorView.scrollIntoView(range, { y: 'center' }),
       });
       view.focus();
     });

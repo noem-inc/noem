@@ -1,13 +1,14 @@
-import type { SearchMatch } from '../documents/types';
+import { matchedText, type SearchMatch } from '../documents/types';
 import { hrefFor, openAtLine } from '../workspace';
 import type { ContentSearch } from './content-search';
 import styles from './Sidebar.module.css';
 
-function Snippet({ match: { text, start, length } }: { match: SearchMatch }) {
+function Snippet({ match }: { match: SearchMatch }) {
+  const { text, start, length } = match;
   return (
     <span class={styles.snippet}>
       {text.slice(0, start)}
-      <mark class={styles.mark}>{text.slice(start, start + length)}</mark>
+      <mark class={styles.mark}>{matchedText(match)}</mark>
       {text.slice(start + length)}
     </span>
   );
@@ -63,7 +64,7 @@ export function ContentMatches({
                         return;
                       }
                       event.preventDefault();
-                      void openAtLine(path, match.line);
+                      void openAtLine(path, match.line, matchedText(match));
                     }}
                   >
                     <span class={styles.lineNumber}>{match.line}</span>

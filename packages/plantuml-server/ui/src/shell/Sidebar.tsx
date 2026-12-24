@@ -1,6 +1,7 @@
 import { useComputed, useSignal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 
+import { matchedText } from '../documents/types';
 import { keyLabel } from '../lib/platform';
 import { NEW_DRAFT } from '../lib/shortcuts';
 import {
@@ -125,7 +126,7 @@ export function Sidebar() {
   const lines = search.pending
     ? []
     : search.files.flatMap(({ path, matches }) =>
-        matches.map(({ line }) => ({ path, line })),
+        matches.map((match) => ({ path, match })),
       );
   const rowCount = shown.length + (filtering ? lines.length : 0);
   const current = Math.min(highlight.value, Math.max(0, rowCount - 1));
@@ -161,13 +162,14 @@ export function Sidebar() {
         ?.scrollIntoView({ block: 'nearest' });
     } else if (filtering && event.key === 'Enter') {
       const doc = shown[current];
-      const match = lines[current - shown.length];
+      const found = lines[current - shown.length];
       if (doc) {
         event.preventDefault();
         location.hash = hrefFor(doc.id);
-      } else if (match) {
+      } else if (found) {
         event.preventDefault();
-        void openAtLine(match.path, match.line);
+        const { path, match } = found;
+        void openAtLine(path, match.line, matchedText(match));
       }
     } else if (!filtering && event.key === 'ArrowDown') {
       event.preventDefault();

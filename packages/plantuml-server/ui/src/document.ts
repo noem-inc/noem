@@ -32,8 +32,11 @@ export const errorLine = computed(() => {
   return s.kind === 'error' && !s.error.file ? s.error.line : undefined;
 });
 
-/** Ask the editor to move the cursor to a line (new object = new request). */
-export const revealLine = signal<{ line: number } | null>(null);
+/**
+ * Ask the editor to move the cursor to a line, selecting `text` if the line
+ * contains it (new object = new request).
+ */
+export const revealLine = signal<{ line: number; text?: string } | null>(null);
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 

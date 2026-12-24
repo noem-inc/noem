@@ -43,6 +43,8 @@ const base = EditorView.theme({
   '.cm-searchMatch.cm-searchMatch-selected': {
     backgroundColor: 'var(--editor-match)',
   },
+  // Other occurrences of the selected text: quieter than the selection.
+  '.cm-selectionMatch': { backgroundColor: 'var(--editor-search)' },
   '.cm-panels': {
     backgroundColor: 'var(--bg-subtle)',
     color: 'var(--fg)',

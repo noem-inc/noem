@@ -207,10 +207,17 @@ export function errorDocument(file: string): string | null {
   return id && documents.value.some((d) => d.id === id) ? id : null;
 }
 
-/** Opens a document with the cursor on a line (an error in an include). */
-export async function openAtLine(id: string, line: number): Promise<void> {
+/**
+ * Opens a document with the cursor on a line (an error in an include, a
+ * search result), selecting `text` in it if given.
+ */
+export async function openAtLine(
+  id: string,
+  line: number,
+  text?: string,
+): Promise<void> {
   if (await openDocument(id, { push: true })) {
-    revealLine.value = { line };
+    revealLine.value = { line, text };
   }
 }
 

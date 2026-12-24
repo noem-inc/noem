@@ -39,6 +39,10 @@ export interface SearchMatch {
   length: number;
 }
 
+/** The matched text as written in the file. */
+export const matchedText = ({ text, start, length }: SearchMatch) =>
+  text.slice(start, start + length);
+
 export interface SearchResult {
   files: { path: string; matches: SearchMatch[]; total: number }[];
   /** More files may match than are listed. */
