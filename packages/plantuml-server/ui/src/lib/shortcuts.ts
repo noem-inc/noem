@@ -40,6 +40,11 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     title: 'Editor',
     items: [
       { description: 'Autocomplete', keys: [['Ctrl', 'Space']] },
+      {
+        description: 'Open an included file',
+        keys: [['Mod']],
+        note: '+ click its path',
+      },
       { description: 'Toggle comment', keys: [['Mod', '/']] },
       { description: 'Find', keys: [['Mod', 'F']] },
       {

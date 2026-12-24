@@ -88,6 +88,11 @@ export async function plantumlCompletion(
     };
   }
 
+  // A local path: completed by local-includes.ts, never by keywords.
+  if (/^\s*!include\w*\s/i.test(before)) {
+    return null;
+  }
+
   const directive = /(?:^|\s)(!\w*)$/.exec(before);
   if (directive?.[1]) {
     return {

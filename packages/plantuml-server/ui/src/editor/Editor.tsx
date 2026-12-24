@@ -14,10 +14,12 @@ import {
 } from '../document';
 import { minimalChange } from '../lib/text-diff';
 import { theme } from '../theme';
+import { includeFiles, openInclude } from '../workspace';
 import styles from './Editor.module.css';
 import { editorTheme } from './editor-theme';
 import { errorLine as errorLineExtension, setErrorLine } from './error-line';
 import { indentKeymap } from './indent';
+import { localIncludes } from './local-includes';
 import { plantuml } from './plantuml-language';
 
 /**
@@ -42,6 +44,10 @@ export function Editor() {
           // Tab indents; Esc then Tab moves focus out (CodeMirror default).
           keymap.of(indentKeymap),
           plantuml(),
+          localIncludes({
+            files: includeFiles,
+            open: (path) => void openInclude(path),
+          }),
           errorLineExtension(),
           editorTheme,
           darkMode.of(EditorView.darkTheme.of(theme.peek() === 'dark')),

@@ -58,6 +58,7 @@ const base = EditorView.theme({
     backgroundColor: 'var(--accent)',
     color: 'var(--accent-fg)',
   },
+  '.cm-include-link:hover': { textDecoration: 'underline' },
   '.cm-foldPlaceholder': {
     backgroundColor: 'var(--bg-muted)',
     border: 'none',

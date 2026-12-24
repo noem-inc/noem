@@ -1,6 +1,13 @@
 import { batch, computed, signal } from '@preact/signals';
 
-import { loadSource, reloadSource, rerender, source, svg } from './document';
+import {
+  loadSource,
+  reloadSource,
+  rerender,
+  revealLine,
+  source,
+  svg,
+} from './document';
 import { LocalDraftSource } from './documents/local-drafts';
 import { detectServer, type ServerInfo } from './documents/mode';
 import { ServerFileSource } from './documents/server-files';
@@ -17,7 +24,11 @@ import { persistedSignal } from './lib/persisted';
 import { svgToPng } from './preview/export';
 import { expandIncludes } from './render/expand-includes';
 import { renderedIncludes, setFileLoader } from './render/file-loader';
-import { serverIncludeLoader } from './render/includes';
+import {
+  findIncluded,
+  resolveIncludePath,
+  serverIncludeLoader,
+} from './render/includes';
 
 /**
  * The open document and the store it comes from: listing, opening (with the
@@ -103,11 +114,12 @@ export async function refreshList(): Promise<void> {
 
 /**
  * Opens a document. Asks before discarding unsaved changes unless `force`.
- * Returns false when cancelled or failed.
+ * Returns false when cancelled or failed. `push`: the browser's Back button
+ * returns to the document open now.
  */
 export async function openDocument(
   id: string,
-  { force = false } = {},
+  { force = false, push = false } = {},
 ): Promise<boolean> {
   const open = current.value;
   if (open?.meta.id === id && !force) {
@@ -134,12 +146,60 @@ export async function openDocument(
     });
     lastOpened.value = id;
     if (idFromHash() !== id) {
-      history.replaceState(null, '', hrefFor(id));
+      if (push) {
+        history.pushState(null, '', hrefFor(id));
+      } else {
+        history.replaceState(null, '', hrefFor(id));
+      }
     }
     return true;
   } catch (error) {
     report(error);
     return false;
+  }
+}
+
+/** Files the open document can include; null when there are none (drafts). */
+export function includeFiles(): { paths: string[]; open: string } | null {
+  const open = current.value;
+  return server.value && open
+    ? { paths: documents.value.map((d) => d.id), open: open.meta.id }
+    : null;
+}
+
+/** Opens the file a local `!include` in the open document names. */
+export async function openInclude(path: string): Promise<void> {
+  const open = current.value;
+  if (!open) {
+    return;
+  }
+  if (!server.value) {
+    notice.value = `Cannot open "${path}": local files are only available when running the server.`;
+    return;
+  }
+  try {
+    const id = resolveIncludePath(open.meta.folder ?? '', path);
+    // Checked first: no "discard changes?" for a file that is not there.
+    if (!documents.value.some((d) => d.id === id)) {
+      throw new Error(`"${id}" is not in the diagram list`);
+    }
+    await openDocument(id, { push: true });
+  } catch (error) {
+    notice.value = `Cannot open "${path}": ${error instanceof Error ? error.message : String(error)}.`;
+  }
+}
+
+/** The document an error's `file` (as the engine names it) refers to. */
+export function errorDocument(file: string): string | null {
+  const open = current.value;
+  const id = open && findIncluded(file, open.meta.id, renderedIncludes());
+  return id && documents.value.some((d) => d.id === id) ? id : null;
+}
+
+/** Opens a document with the cursor on a line (an error in an include). */
+export async function openAtLine(id: string, line: number): Promise<void> {
+  if (await openDocument(id, { push: true })) {
+    revealLine.value = { line };
   }
 }
 

@@ -33,8 +33,8 @@ Ctrl+C stops the server (press it twice to force).
   file under the folder, as a folder tree; type to filter by name or folder.
   `.iuml` files are tagged as includes.
 - **Editor**: syntax highlighting, autocomplete for keywords, directives and
-  standard-library include paths, find / replace, and the usual editing
-  shortcuts.
+  include paths (local files and the standard library), find / replace, and
+  the usual editing shortcuts. Cmd/Ctrl+click a local include to open it.
 - **Preview**: renders as you type, keeps the last good diagram while the
   source has an error and links to the failing line; zoom, pan, fit, copy as
   an image, and download as SVG or PNG. (Browsers only allow copying images
@@ -118,6 +118,7 @@ Press `?` (outside the editor) for the full list. The main ones:
 | Save | Cmd+S | Ctrl+S |
 | New diagram | Ctrl+Option+N | Ctrl+Alt+N |
 | Autocomplete | Ctrl+Space | Ctrl+Space |
+| Open an included file | Cmd+click its path | Ctrl+click its path |
 | Toggle comment | Cmd+/ | Ctrl+/ |
 | Find | Cmd+F | Ctrl+F |
 | Rename (list item or title) | F2 or double-click | F2 or double-click |

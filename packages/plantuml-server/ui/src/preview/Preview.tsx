@@ -3,7 +3,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { errorSvg, rendering, revealLine, status, svg } from '../document';
 import { canCopyImage } from '../lib/clipboard';
 import { useCopied } from '../lib/use-copied';
-import { copyImage, diagramName } from '../workspace';
+import {
+  copyImage,
+  diagramName,
+  errorDocument,
+  openAtLine,
+} from '../workspace';
 import { downloadPng, downloadSvg, svgSize } from './export';
 import styles from './Preview.module.css';
 import { clampZoom, fitZoom, manualZoom, nextStep, zoomMode } from './zoom';
@@ -30,6 +35,7 @@ function ErrorBanner() {
     return null;
   }
   const { message, line, file } = s.error;
+  const fileId = file ? errorDocument(file) : null;
   const where = file
     ? `in ${file}${line ? `, line ${line}` : ''}`
     : line
@@ -51,6 +57,15 @@ function ErrorBanner() {
           }}
         >
           Go to line {line}
+        </button>
+      )}
+      {line && fileId && (
+        <button
+          type="button"
+          class={styles.bannerButton}
+          onClick={() => void openAtLine(fileId, line)}
+        >
+          Open {fileId.slice(fileId.lastIndexOf('/') + 1)}
         </button>
       )}
     </div>

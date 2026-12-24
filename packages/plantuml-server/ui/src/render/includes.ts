@@ -46,8 +46,55 @@ export function resolveIncludePath(baseDir: string, path: string): string {
   return segments.join('/');
 }
 
+/**
+ * The path to write in an `!include` for `target` (under the root) in a file
+ * in `baseDir`: the inverse of `resolveIncludePath`.
+ */
+export function relativeIncludePath(baseDir: string, target: string): string {
+  const base = baseDir ? baseDir.split('/') : [];
+  const segments = target.split('/');
+  let common = 0;
+  while (
+    common < base.length &&
+    common < segments.length - 1 &&
+    base[common] === segments[common]
+  ) {
+    common++;
+  }
+  return [
+    ...base.slice(common).map(() => '..'),
+    ...segments.slice(common),
+  ].join('/');
+}
+
 const dirOf = (path: string) =>
   path.slice(0, Math.max(0, path.lastIndexOf('/')));
+
+/**
+ * Which file an error in an include is about. The engine names it as written
+ * in the directive, which may itself be in an included file, so it is tried
+ * from the open file (`open`) and every file of the render (`included`).
+ * null = none of them, or more than one possibility.
+ */
+export function findIncluded(
+  written: string,
+  open: string,
+  included: ReadonlySet<string>,
+): string | null {
+  const found = new Set<string>();
+  for (const from of [open, ...included]) {
+    try {
+      const id = resolveIncludePath(dirOf(from), written);
+      if (included.has(id)) {
+        found.add(id);
+      }
+    } catch {
+      // Not valid from this folder.
+    }
+  }
+  const [only] = found;
+  return found.size === 1 && only ? only : null;
+}
 
 // The engine asks again on every render (that is how edits to an included
 // file show up). Revalidate with the ETag so unchanged files cost a 304.
