@@ -38,6 +38,8 @@ Ctrl+C stops the server (press it twice to force).
   the names used in the diagram, macros it includes (with their parameters),
   and include paths (local files and the standard library), find / replace, and
   the usual editing shortcuts. Cmd/Ctrl+click a local include to open it.
+- **Icons**: search the bundled AWS, Azure, Google Cloud and Kubernetes icons
+  and click one to add it, with the includes it needs.
 - **Preview**: renders as you type, keeps the last good diagram while the
   source has an error and links to the failing line; zoom, pan, fit, copy as
   an image, and download as SVG or PNG. (Browsers only allow copying images
@@ -100,7 +102,8 @@ The PlantUML standard library ships with the package (offline), matching the
 engine's PlantUML version: `adaml`, `archimate`, `awslib`, `awslib14`,
 `azure`, `c4`, `classy`, `classy-c4`, `cloudinsight`, `cloudogu`,
 `domainstory`, `edgy`, `eip`, `elastic`, `gcp`, `k8s`, `kubernetes`, `osa2`.
-A pack is loaded only when a diagram includes it.
+A pack is loaded only when a diagram includes it, or (AWS, Azure, Google Cloud
+and Kubernetes) when you open the icon panel.
 
 ### Live updates
 

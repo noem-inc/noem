@@ -13,6 +13,8 @@ import {
   status,
   takeKeepView,
 } from '../document';
+import { iconToInsert } from '../icons/icons';
+import { insertIcon } from '../icons/insert';
 import { minimalChange } from '../lib/text-diff';
 import { theme } from '../theme';
 import {
@@ -149,7 +151,16 @@ export function Editor() {
       view.focus();
     });
 
+    const disposeIcon = effect(() => {
+      const request = iconToInsert.value;
+      if (request && !view.state.readOnly) {
+        view.dispatch(insertIcon(view.state, request.icon, macroSources));
+        view.focus();
+      }
+    });
+
     return () => {
+      disposeIcon();
       disposeTheme();
       disposeEditing();
       disposeSource();

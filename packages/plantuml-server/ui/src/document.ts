@@ -16,6 +16,10 @@ export type RenderStatus =
 
 const renderer = new Renderer();
 
+/** Renders apart from the open diagram, which always goes first. */
+export const renderInBackground = (text: string) =>
+  renderer.renderInBackground(text);
+
 export const source = signal('');
 /** Last successfully rendered diagram (kept while the source has errors). */
 export const svg = signal('');

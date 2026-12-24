@@ -4,6 +4,13 @@ export type RenderResult =
   | { ok: true; svg: string; ms: number; notes: string[] }
   | { ok: false; error: string; ms: number; notes: string[] };
 
+interface Job {
+  source: string;
+  dark: boolean;
+  /** null = superseded. */
+  resolve: (result: RenderResult | null) => void;
+}
+
 interface LoadedEngine {
   engine: Engine;
   takeLoaderNotes: () => string[];
@@ -24,13 +31,8 @@ interface LoadedEngine {
 export class Renderer {
   #engine: Promise<LoadedEngine> | undefined;
   #running = false;
-  #waiting:
-    | {
-        source: string;
-        dark: boolean;
-        resolve: (r: RenderResult | null) => void;
-      }
-    | undefined;
+  #waiting: Job | undefined;
+  readonly #background: Job[] = [];
 
   render(
     source: string,
@@ -39,6 +41,21 @@ export class Renderer {
     this.#waiting?.resolve(null);
     return new Promise((resolve) => {
       this.#waiting = { source, dark: options.dark ?? false, resolve };
+      void this.#pump();
+    });
+  }
+
+  /**
+   * Renders something other than the open diagram, whenever no diagram is
+   * waiting. Nothing supersedes it.
+   */
+  renderInBackground(source: string): Promise<RenderResult> {
+    return new Promise((resolve) => {
+      this.#background.push({
+        source,
+        dark: false,
+        resolve: (result) => result && resolve(result),
+      });
       void this.#pump();
     });
   }
@@ -62,9 +79,15 @@ export class Renderer {
     }
     this.#running = true;
     try {
-      while (this.#waiting) {
-        const { source, dark, resolve } = this.#waiting;
-        this.#waiting = undefined;
+      for (;;) {
+        const job = this.#waiting ?? this.#background.shift();
+        if (!job) {
+          break;
+        }
+        if (job === this.#waiting) {
+          this.#waiting = undefined;
+        }
+        const { source, dark, resolve } = job;
         const start = performance.now();
         try {
           const { engine, takeLoaderNotes } = await this.#loadEngine();

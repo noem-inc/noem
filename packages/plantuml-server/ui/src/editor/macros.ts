@@ -178,18 +178,29 @@ function besideLibrary(base: string, path: string): string {
 }
 
 /** All macros by name; a later definition replaces an earlier one. */
-export function findMacros(
+export const findMacros = (
   lines: Iterable<string>,
   sources: MacroSources,
-): Map<string, Macro> {
+): Map<string, Macro> => followIncludes(lines, sources).macros;
+
+/** Library files (`c4/c4_context`) that a text includes, also indirectly. */
+export const includedLibraries = (
+  lines: Iterable<string>,
+  sources: MacroSources,
+): Set<string> => followIncludes(lines, sources).libraries;
+
+function followIncludes(
+  lines: Iterable<string>,
+  sources: MacroSources,
+): { macros: Map<string, Macro>; libraries: Set<string> } {
+  const libraries = new Set<string>();
   const found = new Map<string, Macro>();
   const seen = new Set<string>();
 
   const addLibrary = (path: string) => {
-    const key = `<${path}>`;
-    const text = seen.has(key) ? undefined : sources.library(path);
+    const text = libraries.has(path) ? undefined : sources.library(path);
     if (text) {
-      seen.add(key);
+      libraries.add(path);
       add(remember(text, readLibrary), (include) =>
         addLibrary(besideLibrary(path, libraryPath(include))),
       );
@@ -221,30 +232,48 @@ export function findMacros(
   }
 
   add(readDefinitions(lines), addLocal(null));
-  return found;
+  return { macros: found, libraries };
 }
 
 const isText = (name: string) =>
   /label|title|text|desc|tech/i.test(name) && !/colou?r|size/i.test(name);
 
-/** CodeMirror snippet for a call with the required arguments as fields. */
-export function callSnippet({ name, parameters }: Macro): string {
+/** Arguments by parameter name; others get the parameter's name. */
+type Values = Readonly<Record<string, string>>;
+
+function call(
+  { name, parameters }: Macro,
+  values: Values,
+  field: (text: string) => string,
+): string {
   if (!parameters) {
     return name;
   }
-  const fields = parameters
+  const written = parameters
     .filter(({ optional }) => !optional)
     .map((parameter) => {
-      const field = `\${${parameter.name.replace(/[{}]/g, '')}}`;
-      return isText(parameter.name) ? `"${field}"` : field;
+      const value = field(values[parameter.name] ?? parameter.name);
+      return isText(parameter.name) ? `"${value}"` : value;
     });
+  return `${name}(${written.join(', ')})`;
+}
+
+/** A call with the required arguments. */
+export const callText = (macro: Macro, values: Values = {}): string =>
+  call(macro, values, (text) => text);
+
+/** CodeMirror snippet for a call with the required arguments as fields. */
+export function callSnippet(macro: Macro, values: Values = {}): string {
+  const text = call(
+    macro,
+    values,
+    (value) => `\${${value.replace(/[{}]/g, '')}}`,
+  );
   // A C4 boundary is a box around other elements.
-  const body = /Boundary$/.test(name)
-    ? ` {\n\t\${}\n}`
-    : fields[0]
-      ? `\${}`
-      : '';
-  return `${name}(${fields.join(', ')})${body}`;
+  if (/Boundary$/.test(macro.name)) {
+    return `${text} {\n\t\${}\n}`;
+  }
+  return /\$\{/.test(text) ? `${text}\${}` : text;
 }
 
 export interface OpenCall {

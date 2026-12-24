@@ -1,5 +1,7 @@
 import { useSignal } from '@preact/signals';
 
+import { IconPanel, IconsButton } from '../icons/IconPanel';
+import { iconsOpen } from '../icons/icons';
 import { keyLabel } from '../lib/platform';
 import { SAVE } from '../lib/shortcuts';
 import { RenameInput } from '../shell/RenameInput';
@@ -26,7 +28,16 @@ export function EditorPane() {
   const open = current.value;
   const renaming = useSignal(false);
   return (
-    <div class={styles.pane}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: Esc from anywhere inside
+    <div
+      class={styles.pane}
+      onKeyDown={(event) => {
+        // The editor uses Esc first, for its own popups.
+        if (event.key === 'Escape' && !event.defaultPrevented) {
+          iconsOpen.value = false;
+        }
+      }}
+    >
       <div class={styles.header}>
         {open && renaming.value ? (
           <RenameInput
@@ -69,6 +80,7 @@ export function EditorPane() {
         )}
         <span class={styles.spacer} />
         {open && <UsedBy id={open.meta.id} />}
+        {open && !readOnly.value && <IconsButton class={styles.copy} />}
         <CopyButton />
         {!readOnly.value && (
           <button
@@ -140,6 +152,7 @@ export function EditorPane() {
       <div class={styles.editor}>
         <Editor />
       </div>
+      {open && !readOnly.value && iconsOpen.value && <IconPanel />}
     </div>
   );
 }
