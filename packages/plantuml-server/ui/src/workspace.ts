@@ -12,7 +12,9 @@ import {
   type StoreChange,
 } from './documents/types';
 import { choose } from './lib/choice';
+import { copyText } from './lib/clipboard';
 import { persistedSignal } from './lib/persisted';
+import { expandIncludes } from './render/expand-includes';
 import { renderedIncludes, setFileLoader } from './render/file-loader';
 import { serverIncludeLoader } from './render/includes';
 
@@ -179,6 +181,35 @@ export async function save({ overwrite = false } = {}): Promise<void> {
       syncAfterSave = false;
       void syncOpen();
     }
+  }
+}
+
+/**
+ * Copies the edited text; in server mode with local includes inlined, so it
+ * renders in any PlantUML editor. Returns whether something was copied.
+ */
+export async function copyCode(): Promise<boolean> {
+  const open = current.value;
+  if (!open) {
+    return false;
+  }
+  const text = source.value;
+  const expanded = server.value
+    ? expandIncludes(
+        text,
+        serverIncludeLoader(() => open.meta.folder ?? ''),
+      )
+    : Promise.resolve({ text, unresolved: [] });
+  try {
+    await copyText(expanded.then((result) => result.text));
+    const { unresolved } = await expanded;
+    notice.value = unresolved.length
+      ? `Copied, but these lines could not be inlined and were left as they are: ${unresolved.join(', ')}`
+      : null;
+    return true;
+  } catch (error) {
+    report(error);
+    return false;
   }
 }
 

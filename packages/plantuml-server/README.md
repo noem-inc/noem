@@ -38,6 +38,9 @@ Ctrl+C stops the server (press it twice to force).
 - **Preview**: renders as you type, keeps the last good diagram while the
   source has an error and links to the failing line; zoom, pan, fit and
   download as SVG or PNG.
+- **Copy code**: copies the editor's text (unsaved edits too) with local
+  includes and themes inlined, so it renders in any PlantUML editor.
+  Standard-library and URL includes are kept as they are.
 - **Files**: save (Cmd/Ctrl+S, no autosave), create in any folder from a
   template, rename, delete (moves to the system trash).
 - **Includes**: local `!include` paths resolve relative to the including

@@ -15,6 +15,7 @@ import {
   save,
   saving,
 } from '../workspace';
+import { CopyButton } from './CopyButton';
 import { Editor } from './Editor';
 import styles from './EditorPane.module.css';
 
@@ -61,6 +62,7 @@ export function EditorPane() {
           </span>
         )}
         <span class={styles.spacer} />
+        <CopyButton />
         <button
           type="button"
           class={styles.save}
