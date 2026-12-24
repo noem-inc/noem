@@ -15,12 +15,18 @@ import {
 } from '../document';
 import { minimalChange } from '../lib/text-diff';
 import { theme } from '../theme';
-import { includeFiles, openInclude, readOnly } from '../workspace';
+import {
+  includeFiles,
+  macroSources,
+  openInclude,
+  readOnly,
+} from '../workspace';
 import styles from './Editor.module.css';
 import { editorTheme } from './editor-theme';
 import { errorLine as errorLineExtension, setErrorLine } from './error-line';
 import { indentKeymap } from './indent';
 import { localIncludes } from './local-includes';
+import { macroHelp } from './macro-help';
 import { plantuml } from './plantuml-language';
 
 /**
@@ -50,6 +56,7 @@ export function Editor() {
             files: includeFiles,
             open: (path) => void openInclude(path),
           }),
+          macroHelp(macroSources),
           errorLineExtension(),
           editorTheme,
           darkMode.of(EditorView.darkTheme.of(theme.peek() === 'dark')),

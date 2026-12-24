@@ -67,7 +67,7 @@ export function relativeIncludePath(baseDir: string, target: string): string {
   ].join('/');
 }
 
-const dirOf = (path: string) =>
+export const dirOf = (path: string) =>
   path.slice(0, Math.max(0, path.lastIndexOf('/')));
 
 /**
@@ -99,6 +99,34 @@ export function findIncluded(
 // The engine asks again on every render (that is how edits to an included
 // file show up). Revalidate with the ETag so unchanged files cost a 304.
 const cache = new Map<string, { etag: string; text: string }>();
+
+const lines = new Map<string, { text: string; lines: readonly string[] }>();
+
+/**
+ * A local include that was fetched for a render, without a new request.
+ * `lines` stays the same array until the file changes.
+ */
+export function fetchedInclude(
+  baseDir: string,
+  path: string,
+): { id: string; lines: readonly string[] } | undefined {
+  let id: string;
+  try {
+    id = resolveIncludePath(baseDir, path);
+  } catch {
+    return undefined;
+  }
+  const text = cache.get(id)?.text;
+  if (text === undefined) {
+    return undefined;
+  }
+  let known = lines.get(id);
+  if (known?.text !== text) {
+    known = { text, lines: text.split(/\r?\n/) };
+    lines.set(id, known);
+  }
+  return { id, lines: known.lines };
+}
 
 async function fetchFile(resolved: string): Promise<string> {
   const cached = cache.get(resolved);

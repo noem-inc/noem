@@ -20,6 +20,7 @@ import {
   type SearchResult,
   type StoreChange,
 } from './documents/types';
+import type { MacroSources } from './editor/macros';
 import { choose } from './lib/choice';
 import { copyPng, copyText } from './lib/clipboard';
 import { persistedSignal } from './lib/persisted';
@@ -27,10 +28,13 @@ import { svgToPng } from './preview/export';
 import { expandIncludes } from './render/expand-includes';
 import { renderedIncludes, setFileLoader } from './render/file-loader';
 import {
+  dirOf,
+  fetchedInclude,
   findIncluded,
   resolveIncludePath,
   serverIncludeLoader,
 } from './render/includes';
+import { libraryLines } from './render/library';
 
 /**
  * The open document and the store it comes from: listing, opening (with the
@@ -235,6 +239,19 @@ export function includeFiles(): { paths: string[]; open: string } | null {
     ? { paths: documents.value.map((d) => d.id), open: open.meta.id }
     : null;
 }
+
+/** Where the editor finds the macros that the open document includes. */
+export const macroSources: MacroSources = {
+  library: libraryLines,
+  // peek: the editor also asks from inside its effects.
+  local: (path, from) =>
+    server.peek()
+      ? fetchedInclude(
+          from === null ? (current.peek()?.meta.folder ?? '') : dirOf(from),
+          path,
+        )
+      : undefined,
+};
 
 /** Opens the file a local `!include` in the open document names. */
 export async function openInclude(path: string): Promise<void> {

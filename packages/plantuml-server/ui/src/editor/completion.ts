@@ -4,6 +4,7 @@ import type {
   CompletionResult,
 } from '@codemirror/autocomplete';
 
+import { openCalls } from './macros';
 import { expectsName, findNames } from './names';
 import { DIRECTIVES, KEYWORDS } from './vocabulary';
 
@@ -174,6 +175,15 @@ export async function plantumlCompletion(
   const name = completeName(context, before);
   if (name !== undefined) {
     return name;
+  }
+  // Keywords mean nothing in a text, a macro's arguments or a $name.
+  const quotes = before.split('"').length - 1;
+  if (
+    quotes % 2 === 1 ||
+    openCalls(before).length > 0 ||
+    /\$\w*$/.test(before)
+  ) {
+    return null;
   }
   const word = context.matchBefore(/[A-Za-z_]\w*/);
   if (!word || (word.from === word.to && !context.explicit)) {

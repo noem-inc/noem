@@ -60,6 +60,13 @@ const base = EditorView.theme({
     backgroundColor: 'var(--accent)',
     color: 'var(--accent-fg)',
   },
+  '.cm-parameters': {
+    maxWidth: '60ch',
+    padding: '2px var(--space-2)',
+    fontFamily: 'var(--font-mono)',
+    color: 'var(--fg-muted)',
+  },
+  '.cm-parameters strong': { color: 'var(--fg)' },
   '.cm-include-link:hover': { textDecoration: 'underline' },
   '.cm-foldPlaceholder': {
     backgroundColor: 'var(--bg-muted)',
