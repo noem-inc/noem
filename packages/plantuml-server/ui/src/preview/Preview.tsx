@@ -1,12 +1,39 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
-import { errorSvg, rendering, revealLine, status, svg } from '../document';
-import { diagramName } from '../workspace';
+import {
+  cursor,
+  errorSvg,
+  rendering,
+  revealLine,
+  source,
+  status,
+  svg,
+} from '../document';
+import { canCopyImage } from '../lib/clipboard';
+import { keyLabel } from '../lib/platform';
+import { PRESENT } from '../lib/shortcuts';
+import { useCopied } from '../lib/use-copied';
+import {
+  copyImage,
+  diagramName,
+  errorDocument,
+  openAtLine,
+} from '../workspace';
+import { describeElement, elementAt, elementsByLine } from './diagram-target';
 import { downloadPng, downloadSvg, svgSize } from './export';
 import styles from './Preview.module.css';
+import { presenting, startPresenting, stopPresenting } from './present';
+import { scrollIntoCanvas } from './scroll';
+import { findSourceSpot } from './source-line';
 import { clampZoom, fitZoom, manualZoom, nextStep, zoomMode } from './zoom';
 
 const CANVAS_PADDING = 16;
+/** A press that moves less than this is a click, not a pan. */
+const CLICK_DISTANCE = 4;
+/** Presenting: small diagrams are enlarged up to this. */
+const MAX_PRESENT_ZOOM = 3;
+/** Presenting: controls and pointer hide after this long without moving. */
+const IDLE_MS = 2000;
 
 function StatusText() {
   const s = status.value;
@@ -28,6 +55,7 @@ function ErrorBanner() {
     return null;
   }
   const { message, line, file } = s.error;
+  const fileId = file ? errorDocument(file) : null;
   const where = file
     ? `in ${file}${line ? `, line ${line}` : ''}`
     : line
@@ -51,7 +79,51 @@ function ErrorBanner() {
           Go to line {line}
         </button>
       )}
+      {line && fileId && (
+        <button
+          type="button"
+          class={styles.bannerButton}
+          onClick={() => void openAtLine(fileId, line)}
+        >
+          Open {fileId.slice(fileId.lastIndexOf('/') + 1)}
+        </button>
+      )}
     </div>
+  );
+}
+
+function CopyImageButton() {
+  const { copied, show } = useCopied();
+  return (
+    <button
+      type="button"
+      class={styles.button}
+      disabled={!svg.value}
+      title="Copy the diagram as a PNG image (2x)"
+      onClick={async () => {
+        if (await copyImage()) {
+          show();
+        }
+      }}
+    >
+      <span aria-live="polite">{copied ? 'Copied' : 'Copy image'}</span>
+    </button>
+  );
+}
+
+function PresentButton() {
+  const on = presenting.value;
+  const keys = keyLabel(PRESENT.keys[0] ?? []);
+  return (
+    <button
+      type="button"
+      class={styles.button}
+      disabled={!on && !svg.value}
+      title={on ? 'Back to the editor (Esc)' : `Only the diagram (${keys})`}
+      onClick={on ? stopPresenting : startPresenting}
+    >
+      {on ? 'Exit' : 'Present'}
+    </button>
   );
 }
 
@@ -114,8 +186,9 @@ function Toolbar({ zoom }: { zoom: number }) {
           1:1
         </button>
       </fieldset>
-      <fieldset class={styles.group}>
-        <legend class={styles.srOnly}>Download</legend>
+      <fieldset class={styles.group} data-export>
+        <legend class={styles.srOnly}>Export</legend>
+        {canCopyImage() && <CopyImageButton />}
         <button
           type="button"
           class={styles.button}
@@ -135,6 +208,7 @@ function Toolbar({ zoom }: { zoom: number }) {
           PNG
         </button>
       </fieldset>
+      <PresentButton />
     </div>
   );
 }
@@ -154,11 +228,41 @@ export function Preview() {
   const size = svgSize(shown);
   const zoom =
     zoomMode.value === 'fit'
-      ? fitZoom(size, {
-          width: Math.max(1, available.width - 2 * CANVAS_PADDING),
-          height: Math.max(1, available.height - 2 * CANVAS_PADDING),
-        })
+      ? fitZoom(
+          size,
+          {
+            width: Math.max(1, available.width - 2 * CANVAS_PADDING),
+            height: Math.max(1, available.height - 2 * CANVAS_PADDING),
+          },
+          presenting.value ? MAX_PRESENT_ZOOM : 1,
+        )
       : manualZoom.value;
+
+  const present = presenting.value;
+  const [idle, setIdle] = useState(false);
+  useEffect(() => {
+    setIdle(false);
+    if (!present) {
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout>;
+    const wake = () => {
+      setIdle(false);
+      clearTimeout(timer);
+      timer = setTimeout(() => setIdle(true), IDLE_MS);
+    };
+    wake();
+    const events = ['pointermove', 'pointerdown', 'keydown'] as const;
+    for (const name of events) {
+      window.addEventListener(name, wake);
+    }
+    return () => {
+      clearTimeout(timer);
+      for (const name of events) {
+        window.removeEventListener(name, wake);
+      }
+    };
+  }, [present]);
 
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
@@ -236,7 +340,89 @@ export function Preview() {
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
-  // Drag to pan (links stay clickable).
+  // Marks what the editor's current line draws, and scrolls to it when the
+  // cursor was placed there (not while typing). An outdated diagram keeps its
+  // marks until the next render, and loses them if that fails.
+  const byLine = useRef<
+    | { svg: string; source: string; elements: Map<number, Element[]> }
+    | undefined
+  >(undefined);
+  const marked = useRef<Element[]>([]);
+  /** Last cursor position dealt with: each one scrolls at most once. */
+  const scrolledFor = useRef<unknown>(null);
+  const place = cursor.value;
+  const busy = rendering.value;
+  const good = status.value.kind === 'ok';
+  useEffect(() => {
+    if (busy || !paper.current || !canvas.current) {
+      return;
+    }
+    let elements: Element[] = [];
+    if (good) {
+      const text = source.peek();
+      if (byLine.current?.svg !== shown || byLine.current.source !== text) {
+        byLine.current = {
+          svg: shown,
+          source: text,
+          elements: elementsByLine(paper.current, text),
+        };
+      }
+      elements = byLine.current.elements.get(place.line) ?? [];
+    }
+    for (const element of marked.current) {
+      element.removeAttribute('data-current');
+    }
+    for (const element of elements) {
+      element.setAttribute('data-current', '');
+    }
+    marked.current = elements;
+    if (scrolledFor.current !== place) {
+      scrolledFor.current = place;
+      if (!place.typing) {
+        scrollIntoCanvas(canvas.current, elements);
+      }
+    }
+  }, [shown, busy, good, place]);
+
+  /** The element at a point that leads to a source line, and that line. */
+  const targetAt = (x: number, y: number) => {
+    if (presenting.peek()) {
+      return null; // the editor is hidden
+    }
+    const element = paper.current && elementAt(paper.current, x, y);
+    const spot =
+      element &&
+      findSourceSpot(
+        source.peek(),
+        describeElement(paper.current as Element, element),
+        rendering.peek() || status.peek().kind === 'error',
+      );
+    return spot ? { element, spot } : null;
+  };
+
+  // Marks the element under the pointer that a click would look up. The SVG
+  // is not Preact's, so its elements can carry the attribute.
+  const hovered = useRef<Element | null>(null);
+  const setHovered = (element: Element | null) => {
+    if (element !== hovered.current) {
+      hovered.current?.removeAttribute('data-hovered');
+      element?.setAttribute('data-hovered', '');
+      hovered.current = element;
+      canvas.current?.toggleAttribute('data-on-element', !!element);
+    }
+  };
+  const onPointerMove = (event: PointerEvent) => {
+    if (event.buttons === 0 && event.pointerType === 'mouse') {
+      const onLink = (event.target as Element).closest('a');
+      setHovered(
+        onLink
+          ? null
+          : (targetAt(event.clientX, event.clientY)?.element ?? null),
+      );
+    }
+  };
+
+  // Drag to pan, click to go to the source (links stay clickable).
   const onPointerDown = (event: PointerEvent) => {
     const el = canvas.current;
     if (
@@ -248,20 +434,41 @@ export function Preview() {
     }
     event.preventDefault();
     el.setPointerCapture(event.pointerId);
-    el.dataset.panning = 'true';
     let lastX = event.clientX;
     let lastY = event.clientY;
+    const { clientX: startX, clientY: startY, button } = event;
+    let moved = false;
     const onMove = (e: PointerEvent) => {
+      if (
+        !moved &&
+        Math.hypot(e.clientX - startX, e.clientY - startY) < CLICK_DISTANCE
+      ) {
+        return;
+      }
+      if (!moved) {
+        moved = true;
+        el.dataset.panning = 'true';
+        setHovered(null);
+      }
       el.scrollLeft -= e.clientX - lastX;
       el.scrollTop -= e.clientY - lastY;
       lastX = e.clientX;
       lastY = e.clientY;
     };
-    const onUp = () => {
+    const onUp = (e: PointerEvent) => {
       delete el.dataset.panning;
       el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerup', onUp);
       el.removeEventListener('pointercancel', onUp);
+      if (e.type === 'pointerup' && !moved && button === 0) {
+        const target = targetAt(startX, startY);
+        if (target) {
+          revealLine.value = target.spot;
+          // The editor has moved its cursor by now. What was clicked is in
+          // view: do not scroll it away from the pointer.
+          scrolledFor.current = cursor.peek();
+        }
+      }
     };
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerup', onUp);
@@ -269,10 +476,21 @@ export function Preview() {
   };
 
   return (
-    <section class={styles.preview} aria-label="Diagram preview">
+    <section
+      class={styles.preview}
+      aria-label="Diagram preview"
+      data-presenting={present}
+      data-idle={idle}
+    >
       <Toolbar zoom={zoom} />
       <ErrorBanner />
-      <div ref={canvas} class={styles.canvas} onPointerDown={onPointerDown}>
+      <div
+        ref={canvas}
+        class={styles.canvas}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerLeave={() => setHovered(null)}
+      >
         {shown && (
           <div
             ref={paper}

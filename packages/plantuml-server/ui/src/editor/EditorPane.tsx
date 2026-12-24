@@ -1,5 +1,7 @@
 import { useSignal } from '@preact/signals';
 
+import { IconPanel, IconsButton } from '../icons/IconPanel';
+import { iconsOpen } from '../icons/icons';
 import { keyLabel } from '../lib/platform';
 import { SAVE } from '../lib/shortcuts';
 import { RenameInput } from '../shell/RenameInput';
@@ -10,20 +12,32 @@ import {
   diskState,
   keepMine,
   notice,
+  readOnly,
   reloadFromDisk,
   renameDocument,
   save,
   saving,
 } from '../workspace';
+import { CopyButton } from './CopyButton';
 import { Editor } from './Editor';
 import styles from './EditorPane.module.css';
+import { UsedBy } from './UsedBy';
 
 /** Editor with a header: document name, unsaved marker, Save. */
 export function EditorPane() {
   const open = current.value;
   const renaming = useSignal(false);
   return (
-    <div class={styles.pane}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: Esc from anywhere inside
+    <div
+      class={styles.pane}
+      onKeyDown={(event) => {
+        // The editor uses Esc first, for its own popups.
+        if (event.key === 'Escape' && !event.defaultPrevented) {
+          iconsOpen.value = false;
+        }
+      }}
+    >
       <div class={styles.header}>
         {open && renaming.value ? (
           <RenameInput
@@ -39,8 +53,12 @@ export function EditorPane() {
           <button
             type="button"
             class={styles.name}
-            disabled={!open}
-            title={open ? `${open.meta.name} (double-click to rename)` : ''}
+            disabled={!open || readOnly.value}
+            title={
+              open && !readOnly.value
+                ? `${open.meta.name} (double-click to rename)`
+                : open?.meta.name
+            }
             onDblClick={() => {
               renaming.value = true;
             }}
@@ -61,16 +79,21 @@ export function EditorPane() {
           </span>
         )}
         <span class={styles.spacer} />
-        <button
-          type="button"
-          class={styles.save}
-          disabled={!open || !dirty.value || saving.value}
-          title={`Save (${keyLabel(SAVE.keys[0] ?? [])})`}
-          aria-keyshortcuts="Meta+S Control+S"
-          onClick={() => void save()}
-        >
-          {saving.value ? 'Saving…' : 'Save'}
-        </button>
+        {open && <UsedBy id={open.meta.id} />}
+        {open && !readOnly.value && <IconsButton class={styles.copy} />}
+        <CopyButton />
+        {!readOnly.value && (
+          <button
+            type="button"
+            class={styles.save}
+            disabled={!open || !dirty.value || saving.value}
+            title={`Save (${keyLabel(SAVE.keys[0] ?? [])})`}
+            aria-keyshortcuts="Meta+S Control+S"
+            onClick={() => void save()}
+          >
+            {saving.value ? 'Saving…' : 'Save'}
+          </button>
+        )}
       </div>
       {notice.value && (
         <div class={styles.notice} role="alert">
@@ -108,13 +131,15 @@ export function EditorPane() {
       {open && diskState.value === 'removed' && (
         <div class={styles.disk} role="status">
           <span>Deleted or renamed on disk.</span>
-          <button
-            type="button"
-            class={styles.diskButton}
-            onClick={() => void save()}
-          >
-            Save to recreate
-          </button>
+          {!readOnly.value && (
+            <button
+              type="button"
+              class={styles.diskButton}
+              onClick={() => void save()}
+            >
+              Save to recreate
+            </button>
+          )}
           <button
             type="button"
             class={styles.diskButton}
@@ -127,6 +152,7 @@ export function EditorPane() {
       <div class={styles.editor}>
         <Editor />
       </div>
+      {open && !readOnly.value && iconsOpen.value && <IconPanel />}
     </div>
   );
 }

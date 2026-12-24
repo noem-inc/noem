@@ -15,6 +15,8 @@ export interface ServerOptions {
   host: string;
   /** Extra Host header values to accept (besides localhost names). */
   allowedHosts: string[];
+  /** Refuse every change to the files. */
+  readOnly: boolean;
   /** Open the UI in the default browser once listening. */
   open: boolean;
 }
@@ -40,13 +42,15 @@ Options:
                              Use 0.0.0.0 to listen on all interfaces (see below)
       --allowed-host <name>  Extra hostname the server answers to, e.g. a LAN
                              name or IP (repeatable)
+      --read-only            View only: no saving, creating, renaming or deleting
   -o, --open                 Open the UI in your browser
   -h, --help                 Show this help
   -v, --version              Show the version
 
 Security: by default only this machine can connect. Listening on another
-interface exposes your diagrams (read and write) to that network; requests
-are still only answered for localhost names and --allowed-host values.
+interface exposes your diagrams (read and write, or only read with
+--read-only) to that network; requests are still only answered for localhost
+names and --allowed-host values.
 
 Example:
   noem-plantuml --root-dir "$HOME/diagrams" --open
@@ -139,6 +143,7 @@ export async function parseCli(
       allowedHosts: [
         ...new Set((values['allowed-host'] ?? []).map(normalizeHostname)),
       ].filter(Boolean),
+      readOnly: values['read-only'],
       open: values.open,
     },
   };
@@ -154,6 +159,7 @@ function parse(argv: readonly string[]) {
       port: { type: 'string', short: 'p', default: String(DEFAULT_PORT) },
       host: { type: 'string', default: DEFAULT_HOST },
       'allowed-host': { type: 'string', multiple: true },
+      'read-only': { type: 'boolean', default: false },
       open: { type: 'boolean', short: 'o', default: false },
       help: { type: 'boolean', short: 'h', default: false },
       version: { type: 'boolean', short: 'v', default: false },

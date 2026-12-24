@@ -3,6 +3,8 @@ import type { ComponentChildren } from 'preact';
 import { persistedSignal } from '../lib/persisted';
 import { keyLabel } from '../lib/platform';
 import { SHOW_SHORTCUTS } from '../lib/shortcuts';
+import { presenting } from '../preview/present';
+import { readOnly } from '../workspace';
 import styles from './AppShell.module.css';
 import { ChoiceDialog } from './ChoiceDialog';
 import { LiveStatus } from './LiveStatus';
@@ -25,7 +27,11 @@ interface AppShellProps {
 export function AppShell({ sidebar, children }: AppShellProps) {
   const open = sidebarOpen.value;
   return (
-    <div class={styles.shell} data-sidebar={open ? 'open' : 'closed'}>
+    <div
+      class={styles.shell}
+      data-sidebar={open ? 'open' : 'closed'}
+      data-presenting={presenting.value}
+    >
       <header class={styles.header}>
         <button
           type="button"
@@ -53,6 +59,14 @@ export function AppShell({ sidebar, children }: AppShellProps) {
         </button>
         <h1 class={styles.title}>PlantUML</h1>
         <div class={styles.spacer} />
+        {readOnly.value && (
+          <span
+            class={styles.badge}
+            title="The server was started with --read-only: diagrams can be viewed but not changed."
+          >
+            Read-only
+          </span>
+        )}
         <LiveStatus />
         <button
           type="button"

@@ -1,0 +1,6 @@
+@startuml variable
+!$parts = "parts"
+!include $parts/inner.iuml
+component app
+app --> inner
+@enduml

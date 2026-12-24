@@ -43,6 +43,8 @@ const base = EditorView.theme({
   '.cm-searchMatch.cm-searchMatch-selected': {
     backgroundColor: 'var(--editor-match)',
   },
+  // Other occurrences of the selected text: quieter than the selection.
+  '.cm-selectionMatch': { backgroundColor: 'var(--editor-search)' },
   '.cm-panels': {
     backgroundColor: 'var(--bg-subtle)',
     color: 'var(--fg)',
@@ -58,6 +60,14 @@ const base = EditorView.theme({
     backgroundColor: 'var(--accent)',
     color: 'var(--accent-fg)',
   },
+  '.cm-parameters': {
+    maxWidth: '60ch',
+    padding: '2px var(--space-2)',
+    fontFamily: 'var(--font-mono)',
+    color: 'var(--fg-muted)',
+  },
+  '.cm-parameters strong': { color: 'var(--fg)' },
+  '.cm-include-link:hover': { textDecoration: 'underline' },
   '.cm-foldPlaceholder': {
     backgroundColor: 'var(--bg-muted)',
     border: 'none',

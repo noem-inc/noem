@@ -1,6 +1,13 @@
 import { batch, computed, signal } from '@preact/signals';
 
-import { loadSource, reloadSource, rerender, source } from './document';
+import {
+  loadSource,
+  reloadSource,
+  rerender,
+  revealLine,
+  source,
+  svg,
+} from './document';
 import { LocalDraftSource } from './documents/local-drafts';
 import { detectServer, type ServerInfo } from './documents/mode';
 import { ServerFileSource } from './documents/server-files';
@@ -8,13 +15,26 @@ import {
   ConflictError,
   type DocumentMeta,
   type DocumentSource,
+  type IncludeGraph,
   NotFoundError,
+  type SearchResult,
   type StoreChange,
 } from './documents/types';
+import type { MacroSources } from './editor/macros';
 import { choose } from './lib/choice';
+import { copyPng, copyText } from './lib/clipboard';
 import { persistedSignal } from './lib/persisted';
+import { svgToPng } from './preview/export';
+import { expandIncludes } from './render/expand-includes';
 import { renderedIncludes, setFileLoader } from './render/file-loader';
-import { serverIncludeLoader } from './render/includes';
+import {
+  dirOf,
+  fetchedInclude,
+  findIncluded,
+  resolveIncludePath,
+  serverIncludeLoader,
+} from './render/includes';
+import { libraryLines } from './render/library';
 
 /**
  * The open document and the store it comes from: listing, opening (with the
@@ -38,6 +58,8 @@ interface OpenDocument {
 
 export const ready = signal(false);
 export const server = signal<ServerInfo | null>(null);
+/** Nothing can be edited or saved (server started with --read-only). */
+export const readOnly = computed(() => server.value?.readOnly ?? false);
 export const documents = signal<DocumentMeta[]>([]);
 /** Folders new documents can go in ("" = root); server mode only. */
 export const folders = signal<string[]>(['']);
@@ -96,15 +118,71 @@ export async function refreshList(): Promise<void> {
   if (store.folders) {
     folders.value = await store.folders();
   }
+  void refreshIncludes(); // the list does not wait for it
+}
+
+const includeGraph = signal<IncludeGraph>({ usedBy: {}, broken: {} });
+let includesRequest = 0;
+
+/** On failure the last known graph stays; the next refresh tries again. */
+async function refreshIncludes(): Promise<void> {
+  const request = ++includesRequest;
+  const graph = await store.includes?.().catch(() => undefined);
+  if (graph && request === includesRequest) {
+    includeGraph.value = graph;
+  }
+}
+
+/** Ids of the documents that include this one directly. */
+export const usersOf = (id: string): string[] =>
+  includeGraph.value.usedBy[id] ?? [];
+
+/** Include paths in this document (as saved) that lead to no file. */
+export const brokenIncludesOf = (id: string): string[] =>
+  includeGraph.value.broken[id] ?? [];
+
+const MAX_USERS_NAMED = 8;
+
+/**
+ * Asks before an action that breaks the includes of other documents.
+ * undefined: nothing includes this one, so nothing was asked.
+ */
+async function confirmBreaking(
+  id: string,
+  title: string,
+  action: string,
+): Promise<boolean | undefined> {
+  await refreshIncludes();
+  const users = usersOf(id);
+  if (users.length === 0) {
+    return undefined;
+  }
+  const named = users.slice(0, MAX_USERS_NAMED);
+  const more = users.length - named.length;
+  const answer = await choose({
+    title,
+    message: [
+      `${users.length === 1 ? 'This file includes it and' : `These ${users.length} files include it and`} will stop rendering correctly until updated:`,
+      '',
+      ...named,
+      ...(more > 0 ? [`and ${more} more`] : []),
+    ].join('\n'),
+    options: [
+      { id: 'cancel', label: 'Cancel' },
+      { id: 'continue', label: action, variant: 'danger' },
+    ],
+  });
+  return answer === 'continue';
 }
 
 /**
  * Opens a document. Asks before discarding unsaved changes unless `force`.
- * Returns false when cancelled or failed.
+ * Returns false when cancelled or failed. `push`: the browser's Back button
+ * returns to the document open now.
  */
 export async function openDocument(
   id: string,
-  { force = false } = {},
+  { force = false, push = false } = {},
 ): Promise<boolean> {
   const open = current.value;
   if (open?.meta.id === id && !force) {
@@ -131,7 +209,11 @@ export async function openDocument(
     });
     lastOpened.value = id;
     if (idFromHash() !== id) {
-      history.replaceState(null, '', hrefFor(id));
+      if (push) {
+        history.pushState(null, '', hrefFor(id));
+      } else {
+        history.replaceState(null, '', hrefFor(id));
+      }
     }
     return true;
   } catch (error) {
@@ -140,9 +222,83 @@ export async function openDocument(
   }
 }
 
+/** Lines containing the text, in the saved files (none for drafts). */
+export async function searchContents(
+  query: string,
+  signal: AbortSignal,
+): Promise<SearchResult> {
+  return (
+    (await store.search?.(query, signal)) ?? { files: [], truncated: false }
+  );
+}
+
+/** Files the open document can include; null when there are none (drafts). */
+export function includeFiles(): { paths: string[]; open: string } | null {
+  const open = current.value;
+  return server.value && open
+    ? { paths: documents.value.map((d) => d.id), open: open.meta.id }
+    : null;
+}
+
+/** Where the editor finds the macros that the open document includes. */
+export const macroSources: MacroSources = {
+  library: libraryLines,
+  // peek: the editor also asks from inside its effects.
+  local: (path, from) =>
+    server.peek()
+      ? fetchedInclude(
+          from === null ? (current.peek()?.meta.folder ?? '') : dirOf(from),
+          path,
+        )
+      : undefined,
+};
+
+/** Opens the file a local `!include` in the open document names. */
+export async function openInclude(path: string): Promise<void> {
+  const open = current.value;
+  if (!open) {
+    return;
+  }
+  if (!server.value) {
+    notice.value = `Cannot open "${path}": local files are only available when running the server.`;
+    return;
+  }
+  try {
+    const id = resolveIncludePath(open.meta.folder ?? '', path);
+    // Checked first: no "discard changes?" for a file that is not there.
+    if (!documents.value.some((d) => d.id === id)) {
+      throw new Error(`"${id}" is not in the diagram list`);
+    }
+    await openDocument(id, { push: true });
+  } catch (error) {
+    notice.value = `Cannot open "${path}": ${error instanceof Error ? error.message : String(error)}.`;
+  }
+}
+
+/** The document an error's `file` (as the engine names it) refers to. */
+export function errorDocument(file: string): string | null {
+  const open = current.value;
+  const id = open && findIncluded(file, open.meta.id, renderedIncludes());
+  return id && documents.value.some((d) => d.id === id) ? id : null;
+}
+
+/**
+ * Opens a document with the cursor on a line (an error in an include, a
+ * search result), selecting `text` in it if given.
+ */
+export async function openAtLine(
+  id: string,
+  line: number,
+  text?: string,
+): Promise<void> {
+  if (await openDocument(id, { push: true })) {
+    revealLine.value = { line, text };
+  }
+}
+
 export async function save({ overwrite = false } = {}): Promise<void> {
   const open = current.value;
-  if (!open || saving.value) {
+  if (!open || saving.value || readOnly.value) {
     return;
   }
   if (diskState.value === 'removed') {
@@ -179,6 +335,50 @@ export async function save({ overwrite = false } = {}): Promise<void> {
       syncAfterSave = false;
       void syncOpen();
     }
+  }
+}
+
+/**
+ * Copies the edited text; in server mode with local includes inlined, so it
+ * renders in any PlantUML editor. Returns whether something was copied.
+ */
+export async function copyCode(): Promise<boolean> {
+  const open = current.value;
+  if (!open) {
+    return false;
+  }
+  const text = source.value;
+  const expanded = server.value
+    ? expandIncludes(
+        text,
+        serverIncludeLoader(() => open.meta.folder ?? ''),
+      )
+    : Promise.resolve({ text, unresolved: [] });
+  try {
+    await copyText(expanded.then((result) => result.text));
+    const { unresolved } = await expanded;
+    notice.value = unresolved.length
+      ? `Copied, but these lines could not be inlined and were left as they are: ${unresolved.join(', ')}`
+      : null;
+    return true;
+  } catch (error) {
+    report(error);
+    return false;
+  }
+}
+
+/** Copies the shown diagram as a PNG. Returns whether it was copied. */
+export async function copyImage(): Promise<boolean> {
+  if (!svg.value) {
+    return false;
+  }
+  try {
+    await copyPng(svgToPng(svg.value));
+    notice.value = null;
+    return true;
+  } catch (error) {
+    report(error);
+    return false;
   }
 }
 
@@ -386,6 +586,13 @@ async function resolveConflict(message: string): Promise<void> {
 /** Document whose name is being edited inline (new drafts start there). */
 export const renamingId = signal<string | null>(null);
 
+/** Shows the name input of a list item. */
+export function startRenaming(id: string): void {
+  if (!readOnly.value) {
+    renamingId.value = id;
+  }
+}
+
 /** Creates a document, opens it (new history entry) and starts renaming. */
 async function createAndOpen(
   name: string,
@@ -405,6 +612,9 @@ async function createAndOpen(
  * creating, so a cancelled prompt leaves no empty draft behind.
  */
 export async function newDocument(): Promise<void> {
+  if (readOnly.value) {
+    return;
+  }
   if (store.kind === 'server') {
     newDialogOpen.value = true;
     return;
@@ -470,6 +680,11 @@ export async function renameDocument(
   id: string,
   name: string,
 ): Promise<string | null> {
+  if (
+    (await confirmBreaking(id, `Rename "${id}"?`, 'Rename anyway')) === false
+  ) {
+    return null;
+  }
   try {
     const meta = await store.rename(id, name);
     const open = current.value;
@@ -488,7 +703,17 @@ export async function renameDocument(
   }
 }
 
-export async function deleteDocument(id: string): Promise<void> {
+/** Deletes a document after asking. */
+export async function askToDelete({ id, name }: DocumentMeta): Promise<void> {
+  const title = server.value
+    ? `Move "${id}" to the Trash?`
+    : `Delete "${name}"? This cannot be undone.`;
+  if ((await confirmBreaking(id, title, 'Move to Trash')) ?? confirm(title)) {
+    await deleteDocument(id);
+  }
+}
+
+async function deleteDocument(id: string): Promise<void> {
   try {
     const open = current.value;
     // The open document: only if unchanged since loaded (server: If-Match).

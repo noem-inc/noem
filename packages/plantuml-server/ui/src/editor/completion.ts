@@ -4,6 +4,8 @@ import type {
   CompletionResult,
 } from '@codemirror/autocomplete';
 
+import { openCalls } from './macros';
+import { expectsName, findNames } from './names';
 import { DIRECTIVES, KEYWORDS } from './vocabulary';
 
 interface StdlibIndex {
@@ -66,6 +68,61 @@ const startEndOptions: Completion[] = [
   // cspell:enable
 ].map((label) => ({ label, type: 'keyword' }));
 
+/** Names defined in the diagram, without the word being typed. */
+function nameOptions(context: CompletionContext, from: number): Completion[] {
+  const { doc } = context.state;
+  const current = doc.lineAt(context.pos);
+  const lines: string[] = [];
+  for (let number = 1; number <= doc.lines; number++) {
+    lines.push(
+      number === current.number
+        ? current.text.slice(0, from - current.from) +
+            current.text
+              .slice(context.pos - current.from)
+              .replace(/^[\p{L}\p{N}_.]+/u, '')
+        : doc.line(number).text,
+    );
+  }
+  return findNames(lines).map(({ name, label }) => ({
+    label: name,
+    type: 'variable',
+    boost: 1,
+    ...(label ? { detail: label } : {}),
+  }));
+}
+
+/** Completes a name here, or returns undefined where none belongs. */
+function completeName(
+  context: CompletionContext,
+  before: string,
+): CompletionResult | null | undefined {
+  const typed = /[\p{L}\p{N}_.]*$/u.exec(before)?.[0] ?? '';
+  const preceding = before.slice(0, before.length - typed.length);
+  const only = expectsName(preceding);
+  if (!only && (preceding.trim() !== '' || typed === '')) {
+    return undefined;
+  }
+  // "a --": more of the arrow may follow.
+  if (!typed && !context.explicit && !/[\s(,]$/.test(preceding)) {
+    return null;
+  }
+  const from = context.pos - typed.length;
+  const names = nameOptions(context, from);
+  const isName = (text: string) => names.some(({ label }) => label === text);
+  // A complete name: Enter should end the line, not pick a suggestion.
+  if (!context.explicit && isName(typed)) {
+    return null;
+  }
+  const options = only ? names : [...names, ...keywordOptions];
+  return options.length > 0
+    ? {
+        from,
+        options,
+        validFor: (text) => /^[\p{L}\p{N}_.]*$/u.test(text) && !isName(text),
+      }
+    : null;
+}
+
 export async function plantumlCompletion(
   context: CompletionContext,
 ): Promise<CompletionResult | null> {
@@ -88,6 +145,11 @@ export async function plantumlCompletion(
     };
   }
 
+  // A local path: completed by local-includes.ts, never by keywords.
+  if (/^\s*!include\w*\s/i.test(before)) {
+    return null;
+  }
+
   const directive = /(?:^|\s)(!\w*)$/.exec(before);
   if (directive?.[1]) {
     return {
@@ -108,6 +170,19 @@ export async function plantumlCompletion(
 
   // Not inside a comment line.
   if (/^\s*'/.test(before)) {
+    return null;
+  }
+  const name = completeName(context, before);
+  if (name !== undefined) {
+    return name;
+  }
+  // Keywords mean nothing in a text, a macro's arguments or a $name.
+  const quotes = before.split('"').length - 1;
+  if (
+    quotes % 2 === 1 ||
+    openCalls(before).length > 0 ||
+    /\$\w*$/.test(before)
+  ) {
     return null;
   }
   const word = context.matchBefore(/[A-Za-z_]\w*/);

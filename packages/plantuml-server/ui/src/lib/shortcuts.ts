@@ -25,6 +25,12 @@ export const NEW_DRAFT: Shortcut = {
   // Cmd/Ctrl+N is reserved by browsers (new window).
   keys: [['Ctrl', 'Alt', 'N']],
 };
+export const PRESENT: Shortcut = {
+  description: 'Present the diagram',
+  // Cmd/Ctrl+P prints.
+  keys: [['Ctrl', 'Alt', 'P']],
+  note: 'Esc to leave',
+};
 export const SHOW_SHORTCUTS: Shortcut = {
   description: 'Show keyboard shortcuts',
   keys: [['?']],
@@ -40,6 +46,11 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     title: 'Editor',
     items: [
       { description: 'Autocomplete', keys: [['Ctrl', 'Space']] },
+      {
+        description: 'Open an included file',
+        keys: [['Mod']],
+        note: '+ click its path',
+      },
       { description: 'Toggle comment', keys: [['Mod', '/']] },
       { description: 'Find', keys: [['Mod', 'F']] },
       {
@@ -74,8 +85,10 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   {
     title: 'Preview',
     items: [
+      PRESENT,
       { description: 'Zoom', keys: [['Mod']], note: '+ scroll, or pinch' },
       { description: 'Pan', keys: [], note: 'Drag the diagram' },
+      { description: 'Go to source line', keys: [], note: 'Click an element' },
     ],
   },
   {

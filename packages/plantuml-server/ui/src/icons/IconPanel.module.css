@@ -1,0 +1,132 @@
+.panel {
+  display: flex;
+  flex: 0 0 45%;
+  flex-direction: column;
+  min-height: 0;
+  border-top: 1px solid var(--border);
+  background: var(--bg-subtle);
+  font-size: var(--font-size-small);
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+}
+
+.search {
+  flex: 1 1 140px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.filter {
+  height: 26px;
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg-muted);
+}
+
+.filter:hover {
+  background: var(--bg-hover);
+}
+
+.filter[aria-pressed="true"] {
+  border-color: var(--border);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.close {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.close:hover {
+  background: var(--bg-hover);
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--space-3) var(--space-3);
+  overflow-y: auto;
+}
+
+.heading {
+  margin: var(--space-2) 0 var(--space-1);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+.heading span {
+  color: var(--fg-muted);
+  font-weight: normal;
+}
+
+.message {
+  margin: var(--space-2) 0;
+  color: var(--fg-muted);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: var(--space-1);
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2) var(--space-1);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+}
+
+.tile:hover {
+  background: var(--bg-hover);
+}
+
+/* Light in both themes: the icons are drawn for a white page. */
+.picture {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius);
+  background: var(--paper-bg);
+}
+
+.picture img {
+  max-width: 44px;
+  max-height: 44px;
+}
+
+.name {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.25;
+  text-align: center;
+}

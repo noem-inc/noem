@@ -16,6 +16,10 @@ export type RenderStatus =
 
 const renderer = new Renderer();
 
+/** Renders apart from the open diagram, which always goes first. */
+export const renderInBackground = (text: string) =>
+  renderer.renderInBackground(text);
+
 export const source = signal('');
 /** Last successfully rendered diagram (kept while the source has errors). */
 export const svg = signal('');
@@ -32,8 +36,24 @@ export const errorLine = computed(() => {
   return s.kind === 'error' && !s.error.file ? s.error.line : undefined;
 });
 
-/** Ask the editor to move the cursor to a line (new object = new request). */
-export const revealLine = signal<{ line: number } | null>(null);
+/**
+ * Ask the editor to move the cursor to a line, selecting `text` if the line
+ * contains it, at `column` or else the first one (new object = new request).
+ */
+export const revealLine = signal<{
+  line: number;
+  text?: string;
+  column?: number;
+} | null>(null);
+
+/**
+ * Line of the editor's cursor (from 1); a new object each time the cursor is
+ * placed. `typing`: it is there because the text changed.
+ */
+export const cursor = signal<{ line: number; typing: boolean }>({
+  line: 1,
+  typing: false,
+});
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 

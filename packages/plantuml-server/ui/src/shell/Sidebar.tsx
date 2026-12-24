@@ -1,17 +1,22 @@
 import { useComputed, useSignal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 
+import { matchedText } from '../documents/types';
 import { keyLabel } from '../lib/platform';
 import { NEW_DRAFT } from '../lib/shortcuts';
 import {
   documents,
   hrefFor,
   newDocument,
-  renamingId,
+  openAtLine,
+  readOnly,
   server,
+  startRenaming,
   storeDescription,
   storeTitle,
 } from '../workspace';
+import { ContentMatches } from './ContentMatches';
+import { useContentSearch } from './content-search';
 import { DocumentItem } from './DocumentItem';
 import { collapsedFolders, FileTree, setCollapsed } from './FileTree';
 import { buildTree, filterDocuments, folderPaths } from './file-tree';
@@ -81,7 +86,7 @@ function onTreeKeyDown(
     case 'F2':
       // Rename the focused document (the row's buttons are not tabbable).
       if (row?.dataset.id) {
-        renamingId.value = row.dataset.id;
+        startRenaming(row.dataset.id);
       }
       break;
     case 'Escape':
@@ -95,7 +100,8 @@ function onTreeKeyDown(
 
 /**
  * Document list. Drafts: a flat list. Server: a folder tree; while filtering,
- * a flat list of matches (name or path) with the folder shown.
+ * a flat list of matches (name or path) with the folder shown, then the lines
+ * inside files that contain the text.
  */
 export function Sidebar() {
   const filter = useSignal('');
@@ -116,7 +122,15 @@ export function Sidebar() {
   );
   const filtering = query !== '';
   const shown = filtering ? results.value : documents.value;
-  const current = Math.min(highlight.value, Math.max(0, shown.length - 1));
+  const search = useContentSearch(isServer ? query : '');
+  // Results of an earlier query are still shown, but the keyboard skips them.
+  const lines = search.pending
+    ? []
+    : search.files.flatMap(({ path, matches }) =>
+        matches.map((match) => ({ path, match })),
+      );
+  const rowCount = shown.length + (filtering ? lines.length : 0);
+  const current = Math.min(highlight.value, Math.max(0, rowCount - 1));
 
   // Keys on the rows (links / folder buttons) bubble up. Listen on the
   // <nav> root, which is never replaced, and look the list up per event
@@ -143,15 +157,20 @@ export function Sidebar() {
     ) {
       event.preventDefault();
       const step = event.key === 'ArrowDown' ? 1 : -1;
-      highlight.value = Math.max(0, Math.min(shown.length - 1, current + step));
+      highlight.value = Math.max(0, Math.min(rowCount - 1, current + step));
       document
         .getElementById(resultId(highlight.value))
         ?.scrollIntoView({ block: 'nearest' });
     } else if (filtering && event.key === 'Enter') {
       const doc = shown[current];
+      const found = lines[current - shown.length];
       if (doc) {
         event.preventDefault();
         location.hash = hrefFor(doc.id);
+      } else if (found) {
+        event.preventDefault();
+        const { path, match } = found;
+        void openAtLine(path, match.line, matchedText(match));
       }
     } else if (!filtering && event.key === 'ArrowDown') {
       event.preventDefault();
@@ -172,15 +191,17 @@ export function Sidebar() {
         <h2 class={styles.heading} title={storeDescription.value}>
           {storeTitle.value}
         </h2>
-        <button
-          type="button"
-          class={styles.newButton}
-          title={`New ${noun} (${keyLabel(NEW_DRAFT.keys[0] ?? [])})`}
-          aria-keyshortcuts="Control+Alt+N"
-          onClick={() => void newDocument()}
-        >
-          + New
-        </button>
+        {!readOnly.value && (
+          <button
+            type="button"
+            class={styles.newButton}
+            title={`New ${noun} (${keyLabel(NEW_DRAFT.keys[0] ?? [])})`}
+            aria-keyshortcuts="Control+Alt+N"
+            onClick={() => void newDocument()}
+          >
+            + New
+          </button>
+        )}
       </div>
       {isServer ? (
         <div key="summary" class={styles.summary}>
@@ -215,11 +236,11 @@ export function Sidebar() {
         ref={input}
         type="search"
         class={styles.filter}
-        placeholder={isServer ? 'Filter by name or folder' : 'Filter drafts'}
+        placeholder={isServer ? 'Filter by name or text' : 'Filter drafts'}
         aria-label={isServer ? 'Filter diagrams' : 'Filter drafts'}
         aria-controls="sidebar-list"
         aria-activedescendant={
-          filtering && shown.length > 0 ? resultId(current) : undefined
+          filtering && rowCount > 0 ? resultId(current) : undefined
         }
         value={filter.value}
         onInput={(event) => {
@@ -244,10 +265,20 @@ export function Sidebar() {
             ))}
           </ul>
         )}
-        {shown.length === 0 && (
+        {filtering && (
+          <ContentMatches
+            search={search}
+            firstIndex={shown.length}
+            highlighted={current}
+            rowId={resultId}
+          />
+        )}
+        {shown.length === 0 && search.files.length === 0 && !search.failed && (
           <p class={styles.hint}>
             {filtering
-              ? 'Nothing matches.'
+              ? search.pending
+                ? 'Searching…'
+                : 'Nothing matches.'
               : isServer
                 ? 'No diagrams in this folder yet.'
                 : 'No drafts yet.'}

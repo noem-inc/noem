@@ -25,6 +25,9 @@ function printBanner(options: ServerOptions, server: RunningServer): void {
 
   let text = `\n  ${bold(out, 'noem-plantuml')} ${dim(out, __VERSION__)}\n\n`;
   text += row('Diagrams', options.rootDir);
+  if (options.readOnly) {
+    text += row('Mode', 'read-only');
+  }
   if (local) {
     text += row('Local', cyan(out, local));
   }
@@ -40,7 +43,7 @@ function printBanner(options: ServerOptions, server: RunningServer): void {
     const err = process.stderr;
     err.write(
       `${yellow(err, `  Warning: listening on ${options.host}.`)} Anyone who can reach this machine\n` +
-        `  on the network can read and change the files in ${options.rootDir}\n` +
+        `  on the network can ${options.readOnly ? 'read' : 'read and change'} the files in ${options.rootDir}\n` +
         `  (there is no authentication). Omit --host to stay on 127.0.0.1.\n\n`,
     );
   }

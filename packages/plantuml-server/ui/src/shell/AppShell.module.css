@@ -31,6 +31,16 @@
   flex: 1;
 }
 
+.badge {
+  padding: 1px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--fg-muted);
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+  cursor: default;
+}
+
 .offline,
 .live {
   display: inline-flex;
@@ -103,4 +113,17 @@
   grid-area: main;
   min-width: 0;
   min-height: 0;
+}
+
+/* Presenting: only the diagram. */
+.shell[data-presenting="true"] {
+  display: block;
+}
+
+.shell[data-presenting="true"] > :is(.header, .sidebar) {
+  display: none;
+}
+
+.shell[data-presenting="true"] > .main {
+  height: 100%;
 }

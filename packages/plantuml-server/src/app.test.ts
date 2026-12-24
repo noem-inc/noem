@@ -79,6 +79,94 @@ async function etagOf(path: string): Promise<string> {
   return response.headers.get('etag') ?? '';
 }
 
+describe('read-only', () => {
+  beforeEach(() => {
+    app = createApp({
+      rootDir: root,
+      uiDir: null,
+      version: '1.2.3',
+      allowedHosts: [],
+      readOnly: true,
+    });
+  });
+
+  it('refuses every change and leaves the files alone', async () => {
+    const before = await readFile(join(root, 'seq.puml'), 'utf8');
+    const requests: [string, string, unknown?][] = [
+      ['PUT', '/api/files/seq.puml', { content: 'x' }],
+      ['PATCH', '/api/files/seq.puml', { name: 'other' }],
+      ['POST', '/api/files', { name: 'new', content: '' }],
+      ['DELETE', '/api/files/seq.puml'],
+    ];
+    for (const [method, path, body] of requests) {
+      const init = body ? json(body) : { headers: {} };
+      const response = await call(path, {
+        ...init,
+        method,
+        headers: { ...init.headers, 'if-match': '*' },
+      });
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({
+        error: 'This server is read-only.',
+      });
+    }
+    expect((await readdir(root)).sort()).toEqual(['aws', 'seq.puml']);
+    expect(await readFile(join(root, 'seq.puml'), 'utf8')).toBe(before);
+    expect(trashed).toEqual([]);
+  });
+
+  it('still reads, and says so', async () => {
+    for (const path of ['files/seq.puml', 'diagrams', 'search?q=ab']) {
+      expect((await call(`/api/${path}`)).status).toBe(200);
+    }
+    const health = await (await call('/api/health')).json();
+    expect(health).toMatchObject({ readOnly: true });
+  });
+});
+
+describe('GET /api/includes', () => {
+  it('returns users and broken includes', async () => {
+    await writeFile(
+      join(root, 'aws', 'etl.puml'),
+      '!include ../seq.puml\n!include gone.iuml\n',
+    );
+    const response = await call('/api/includes');
+    expect(await response.json()).toEqual({
+      usedBy: { 'seq.puml': ['aws/etl.puml'] },
+      broken: { 'aws/etl.puml': ['gone.iuml'] },
+    });
+  });
+});
+
+describe('GET /api/search', () => {
+  it('returns matching lines', async () => {
+    const response = await call(
+      `/api/search?q=${encodeURIComponent('a -> b')}`,
+    );
+    expect(await response.json()).toEqual({
+      files: [
+        {
+          path: 'seq.puml',
+          total: 1,
+          matches: [{ line: 2, text: 'A -> B', start: 0, length: 6 }],
+        },
+      ],
+      truncated: false,
+    });
+  });
+
+  it('never reads outside the root', async () => {
+    await symlink(join(outside, 'secret.puml'), join(root, 'link.puml'));
+    const response = await call('/api/search?q=secret');
+    expect(await response.json()).toEqual({ files: [], truncated: false });
+  });
+
+  it('handles a missing and refuses an oversized query', async () => {
+    expect((await call('/api/search')).status).toBe(200);
+    expect((await call(`/api/search?q=${'x'.repeat(201)}`)).status).toBe(400);
+  });
+});
+
 describe('host guard (DNS rebinding)', () => {
   it.each([
     'localhost:4321',
@@ -175,6 +263,7 @@ describe('GET /api/health and /api/diagrams', () => {
       mode: 'server',
       root,
       version: '1.2.3',
+      readOnly: false,
     });
   });
 

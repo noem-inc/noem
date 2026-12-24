@@ -1,0 +1,21 @@
+@startuml sequence-advanced
+autonumber
+actor "The Customer" as C
+box Backend
+  participant Shop
+  database "Order DB" as DB
+end box
+
+C -> Shop ++ : place order
+Shop -> Shop : validate
+alt in stock
+  Shop -> DB : insert
+  DB --> Shop : id
+else sold out
+  Shop -> DB : waitlist
+  DB --> Shop : id
+end
+note right of DB : Kept for 7 years
+return confirmation
+C -> Shop : see [[https://plantuml.com the docs]]
+@enduml

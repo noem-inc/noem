@@ -30,19 +30,39 @@ Ctrl+C stops the server (press it twice to force).
 ## Features
 
 - **Diagram list**: every `.puml`, `.plantuml`, `.pu`, `.wsd` and `.iuml`
-  file under the folder, as a folder tree; type to filter by name or folder.
-  `.iuml` files are tagged as includes.
-- **Editor**: syntax highlighting, autocomplete for keywords, directives and
-  standard-library include paths, find / replace, and the usual editing
-  shortcuts.
+  file under the folder, as a folder tree. `.iuml` files are tagged as
+  includes.
+- **Search**: type in the filter box to find diagrams by name or folder, and
+  lines inside the saved files (from 2 characters); pick a line to jump to it.
+- **Editor**: syntax highlighting, autocomplete for keywords, directives,
+  the names used in the diagram, macros it includes (with their parameters),
+  and include paths (local files and the standard library), find / replace, and
+  the usual editing shortcuts. Cmd/Ctrl+click a local include to open it.
+- **Icons**: search the bundled AWS, Azure, Google Cloud and Kubernetes icons
+  and click one to add it, with the includes it needs.
 - **Preview**: renders as you type, keeps the last good diagram while the
-  source has an error and links to the failing line; zoom, pan, fit and
-  download as SVG or PNG.
+  source has an error and links to the failing line; zoom, pan, fit, copy as
+  an image, and download as SVG or PNG. (Browsers only allow copying images
+  on `localhost` or HTTPS; the button is hidden elsewhere.)
+- **Click to source**: click an element or arrow in the diagram to jump to its
+  line in the editor. Works for sequence, class, component, use case, state
+  and object diagrams, and for library macros such as C4 and AWS; activity
+  diagrams and mind maps have no line information. The other way around, the
+  elements drawn by the editor's current line are highlighted and scrolled into
+  view.
+- **Present**: only the diagram, enlarged and full screen; the controls hide
+  while the mouse rests. Esc returns to the editor.
+- **Copy code**: copies the editor's text (unsaved edits too) with local
+  includes and themes inlined, so it renders in any PlantUML editor.
+  Standard-library and URL includes are kept as they are.
 - **Files**: save (Cmd/Ctrl+S, no autosave), create in any folder from a
   template, rename, delete (moves to the system trash).
 - **Includes**: local `!include` paths resolve relative to the including
   file; standard-library includes (`<C4/C4_Context>`, `<awslib14/...>`, ...)
-  are bundled.
+  are bundled. "Used by" above the editor lists the files that include the
+  open one, renaming or deleting such a file asks first, and files with an
+  include that leads nowhere are marked in the list. (Paths built from
+  variables, and includes inside `!if` or procedures, are never marked.)
 - **Live updates**: changes made by other programs show up immediately (see
   below).
 - Light, dark or system theme; diagrams always render on a light card so
@@ -56,6 +76,7 @@ Ctrl+C stops the server (press it twice to force).
 | `-p, --port <n>` | `4321` | Port to listen on; `0` picks a free one |
 | `--host <addr>` | `127.0.0.1` | Interface to listen on; `0.0.0.0` = all (prints a warning, see Security) |
 | `--allowed-host <name>` | | Extra hostname the server answers to, e.g. `mac.local` (repeatable) |
+| `--read-only` | off | View only: nothing can be saved, created, renamed or deleted (see Security) |
 | `-o, --open` | off | Open the page in the default browser (`BROWSER` picks another command; `BROWSER=none` disables) |
 | `-h, --help` | | Show help |
 | `-v, --version` | | Show the version |
@@ -81,7 +102,8 @@ The PlantUML standard library ships with the package (offline), matching the
 engine's PlantUML version: `adaml`, `archimate`, `awslib`, `awslib14`,
 `azure`, `c4`, `classy`, `classy-c4`, `cloudinsight`, `cloudogu`,
 `domainstory`, `edgy`, `eip`, `elastic`, `gcp`, `k8s`, `kubernetes`, `osa2`.
-A pack is loaded only when a diagram includes it.
+A pack is loaded only when a diagram includes it, or (AWS, Azure, Google Cloud
+and Kubernetes) when you open the icon panel.
 
 ### Live updates
 
@@ -113,7 +135,9 @@ Press `?` (outside the editor) for the full list. The main ones:
 | --- | --- | --- |
 | Save | Cmd+S | Ctrl+S |
 | New diagram | Ctrl+Option+N | Ctrl+Alt+N |
+| Present the diagram | Ctrl+Option+P | Ctrl+Alt+P |
 | Autocomplete | Ctrl+Space | Ctrl+Space |
+| Open an included file | Cmd+click its path | Ctrl+click its path |
 | Toggle comment | Cmd+/ | Ctrl+/ |
 | Find | Cmd+F | Ctrl+F |
 | Rename (list item or title) | F2 or double-click | F2 or double-click |
@@ -132,7 +156,9 @@ files under the root folder. So by default it only listens on `127.0.0.1`
 - File access is confined to the root folder, symlinks included.
 
 `--host 0.0.0.0` makes your diagrams readable and writable by everyone on
-the network; only use it on networks you trust.
+the network; only use it on networks you trust. To share diagrams for viewing,
+add `--read-only`: the server then refuses every change, whatever client sends
+it. Everyone can still read all diagrams under the root folder.
 
 ## Static deploy (no server)
 

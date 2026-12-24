@@ -46,12 +46,87 @@ export function resolveIncludePath(baseDir: string, path: string): string {
   return segments.join('/');
 }
 
-const dirOf = (path: string) =>
+/**
+ * The path to write in an `!include` for `target` (under the root) in a file
+ * in `baseDir`: the inverse of `resolveIncludePath`.
+ */
+export function relativeIncludePath(baseDir: string, target: string): string {
+  const base = baseDir ? baseDir.split('/') : [];
+  const segments = target.split('/');
+  let common = 0;
+  while (
+    common < base.length &&
+    common < segments.length - 1 &&
+    base[common] === segments[common]
+  ) {
+    common++;
+  }
+  return [
+    ...base.slice(common).map(() => '..'),
+    ...segments.slice(common),
+  ].join('/');
+}
+
+export const dirOf = (path: string) =>
   path.slice(0, Math.max(0, path.lastIndexOf('/')));
+
+/**
+ * Which file an error in an include is about. The engine names it as written
+ * in the directive, which may itself be in an included file, so it is tried
+ * from the open file (`open`) and every file of the render (`included`).
+ * null = none of them, or more than one possibility.
+ */
+export function findIncluded(
+  written: string,
+  open: string,
+  included: ReadonlySet<string>,
+): string | null {
+  const found = new Set<string>();
+  for (const from of [open, ...included]) {
+    try {
+      const id = resolveIncludePath(dirOf(from), written);
+      if (included.has(id)) {
+        found.add(id);
+      }
+    } catch {
+      // Not valid from this folder.
+    }
+  }
+  const [only] = found;
+  return found.size === 1 && only ? only : null;
+}
 
 // The engine asks again on every render (that is how edits to an included
 // file show up). Revalidate with the ETag so unchanged files cost a 304.
 const cache = new Map<string, { etag: string; text: string }>();
+
+const lines = new Map<string, { text: string; lines: readonly string[] }>();
+
+/**
+ * A local include that was fetched for a render, without a new request.
+ * `lines` stays the same array until the file changes.
+ */
+export function fetchedInclude(
+  baseDir: string,
+  path: string,
+): { id: string; lines: readonly string[] } | undefined {
+  let id: string;
+  try {
+    id = resolveIncludePath(baseDir, path);
+  } catch {
+    return undefined;
+  }
+  const text = cache.get(id)?.text;
+  if (text === undefined) {
+    return undefined;
+  }
+  let known = lines.get(id);
+  if (known?.text !== text) {
+    known = { text, lines: text.split(/\r?\n/) };
+    lines.set(id, known);
+  }
+  return { id, lines: known.lines };
+}
 
 async function fetchFile(resolved: string): Promise<string> {
   const cached = cache.get(resolved);

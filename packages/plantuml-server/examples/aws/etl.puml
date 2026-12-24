@@ -3,6 +3,7 @@
 !include <awslib/Compute/Lambda>
 !include <awslib/Storage/SimpleStorageService>
 !include <awslib/ApplicationIntegration/EventBridge>
+!include ../shared/style.iuml
 
 EventBridge(cron, "Nightly schedule", "")
 Lambda(extract, "Extractor", "")

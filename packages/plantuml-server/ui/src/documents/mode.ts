@@ -1,6 +1,8 @@
 export interface ServerInfo {
   mode: 'server';
   root: string;
+  /** Started with --read-only: the server refuses changes. */
+  readOnly: boolean;
 }
 
 /**
@@ -26,7 +28,11 @@ export async function detectServer(
     }
     const body = (await response.json()) as Partial<ServerInfo>;
     return body.mode === 'server' && typeof body.root === 'string'
-      ? { mode: 'server', root: body.root }
+      ? {
+          mode: 'server',
+          root: body.root,
+          readOnly: body.readOnly === true,
+        }
       : null;
   } catch {
     return null;

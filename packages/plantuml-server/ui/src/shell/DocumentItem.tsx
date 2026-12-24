@@ -1,13 +1,16 @@
 import type { DocumentMeta } from '../documents/types';
 import { now, relativeTime } from '../lib/relative-time';
 import {
+  askToDelete,
+  brokenIncludesOf,
   current,
-  deleteDocument,
   dirty,
   hrefFor,
+  readOnly,
   renameDocument,
   renamingId,
   server,
+  startRenaming,
 } from '../workspace';
 import { RenameInput } from './RenameInput';
 import styles from './Sidebar.module.css';
@@ -60,6 +63,8 @@ export function DocumentItem({
   // Non-default extensions are shown (".iuml", ".wsd"); ".puml" is implied.
   const ext = doc.ext && doc.ext !== '.puml' ? doc.ext : '';
   const deleteLabel = isServer() ? 'Move to Trash' : 'Delete';
+  const broken = brokenIncludesOf(doc.id);
+  const brokenLabel = `Include not found: ${broken.join(', ')}`;
   const updated = relativeTime(doc.updatedAt, now.value);
 
   return (
@@ -80,12 +85,12 @@ export function DocumentItem({
         aria-current={active ? 'page' : undefined}
         title={
           isServer()
-            ? `${doc.id} · ${updated} (F2 or double-click to rename)`
+            ? `${doc.id} · ${updated}${readOnly.value ? '' : ' (F2 or double-click to rename)'}`
             : 'F2 or double-click to rename'
         }
         onDblClick={(event) => {
           event.preventDefault();
-          renamingId.value = doc.id;
+          startRenaming(doc.id);
         }}
       >
         <span class={styles.name}>
@@ -94,6 +99,16 @@ export function DocumentItem({
           {doc.kind === 'include' && (
             <span class={styles.tag} title="Fragment meant for !include">
               include
+            </span>
+          )}
+          {broken.length > 0 && (
+            <span
+              class={styles.broken}
+              role="img"
+              aria-label={brokenLabel}
+              title={brokenLabel}
+            >
+              {'\u26A0\uFE0E'}
             </span>
           )}
           {active && dirty.value && (
@@ -108,37 +123,32 @@ export function DocumentItem({
           <span class={styles.sub}>{doc.folder || '(root)'}</span>
         )}
       </a>
-      <span class={styles.actions}>
-        <button
-          type="button"
-          class={styles.action}
-          title="Rename"
-          aria-label={`Rename ${doc.name}`}
-          tabIndex={-1}
-          onClick={() => {
-            renamingId.value = doc.id;
-          }}
-        >
-          ✎
-        </button>
-        <button
-          type="button"
-          class={styles.action}
-          title={deleteLabel}
-          aria-label={`${deleteLabel} ${doc.name}`}
-          tabIndex={-1}
-          onClick={() => {
-            const question = isServer()
-              ? `Move "${doc.id}" to the Trash?`
-              : `Delete "${doc.name}"? This cannot be undone.`;
-            if (confirm(question)) {
-              void deleteDocument(doc.id);
-            }
-          }}
-        >
-          ×
-        </button>
-      </span>
+      {!readOnly.value && (
+        <span class={styles.actions}>
+          <button
+            type="button"
+            class={styles.action}
+            title="Rename"
+            aria-label={`Rename ${doc.name}`}
+            tabIndex={-1}
+            onClick={() => {
+              startRenaming(doc.id);
+            }}
+          >
+            ✎
+          </button>
+          <button
+            type="button"
+            class={styles.action}
+            title={deleteLabel}
+            aria-label={`${deleteLabel} ${doc.name}`}
+            tabIndex={-1}
+            onClick={() => void askToDelete(doc)}
+          >
+            ×
+          </button>
+        </span>
+      )}
     </li>
   );
 }

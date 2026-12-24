@@ -3,8 +3,10 @@ import {
   ConflictError,
   type DocumentMeta,
   type DocumentSource,
+  type IncludeGraph,
   type LoadedDocument,
   NotFoundError,
+  type SearchResult,
   type StoreChange,
 } from './types';
 
@@ -121,6 +123,15 @@ export class ServerFileSource implements DocumentSource {
 
   async folders(): Promise<string[]> {
     return this.#folders;
+  }
+
+  async search(query: string, signal: AbortSignal): Promise<SearchResult> {
+    const url = `./api/search?q=${encodeURIComponent(query)}`;
+    return (await (await call(url, { signal })).json()) as SearchResult;
+  }
+
+  async includes(): Promise<IncludeGraph> {
+    return (await (await call('./api/includes')).json()) as IncludeGraph;
   }
 
   async read(id: string): Promise<LoadedDocument> {

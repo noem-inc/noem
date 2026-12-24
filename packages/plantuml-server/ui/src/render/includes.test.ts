@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { beginIncludeTracking, renderedIncludes } from './file-loader';
 import {
+  findIncluded,
   IncludeError,
+  relativeIncludePath,
   resolveIncludePath,
   serverIncludeLoader,
 } from './includes';
@@ -29,6 +31,39 @@ describe('resolveIncludePath', () => {
     ['a', '..', 'folder'],
   ])('(%j, %j) fails (%s)', (base, path) => {
     expect(() => resolveIncludePath(base, path)).toThrow(IncludeError);
+  });
+});
+
+describe('relativeIncludePath', () => {
+  it.each([
+    ['', 'style.iuml', 'style.iuml'],
+    ['architecture', 'shared/style.iuml', '../shared/style.iuml'],
+    ['a/b', 'a/b/c.iuml', 'c.iuml'],
+    ['a/b', 'a/c/d.iuml', '../c/d.iuml'],
+    ['a/b', 'x.iuml', '../../x.iuml'],
+    ['a', 'a/b/c.iuml', 'b/c.iuml'],
+    ['ab', 'a/c.iuml', '../a/c.iuml'],
+  ])('(%j, %j) -> %j', (base, target, expected) => {
+    expect(relativeIncludePath(base, target)).toBe(expected);
+    expect(resolveIncludePath(base, expected)).toBe(target);
+  });
+});
+
+describe('findIncluded', () => {
+  const included = new Set(['shared/a.iuml', 'shared/parts/b.iuml']);
+
+  it.each([
+    ['../shared/a.iuml', 'shared/a.iuml'], // written in the open file
+    ['parts/b.iuml', 'shared/parts/b.iuml'], // written in a.iuml
+    ['c4/c4_context', null],
+    ['../../../x.iuml', null],
+  ])('%j -> %j', (written, expected) => {
+    expect(findIncluded(written, 'arch/main.puml', included)).toBe(expected);
+  });
+
+  it('does not guess between files', () => {
+    const both = new Set(['x.iuml', 'sub/x.iuml', 'sub/y.iuml']);
+    expect(findIncluded('x.iuml', 'main.puml', both)).toBeNull();
   });
 });
 
