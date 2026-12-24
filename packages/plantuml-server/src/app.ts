@@ -15,6 +15,7 @@ import {
   trashTextFile,
 } from './files.js';
 import { scanRoot } from './scan.js';
+import { MAX_QUERY_LENGTH, searchFiles } from './search.js';
 import { apiGuard, hostGuard, securityHeaders } from './security.js';
 
 export interface AppOptions {
@@ -92,6 +93,16 @@ export function createApp({
     c.json<HealthResponse>({ mode: 'server', root: rootDir, version }),
   );
   api.get('/diagrams', async (c) => c.json(await scanRoot(rootDir)));
+  // Text search in the listed files: ?q=<text> -> SearchResult.
+  api.get('/search', async (c) => {
+    const query = c.req.query('q') ?? '';
+    if (query.length > MAX_QUERY_LENGTH) {
+      throw new FileError(400, 'The search text is too long.');
+    }
+    return c.json(
+      await searchFiles(rootDir, query, { signal: c.req.raw.signal }),
+    );
+  });
   if (events) {
     api.get('/events', (c) => events.handle(c));
   }

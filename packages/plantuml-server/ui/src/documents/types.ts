@@ -29,6 +29,22 @@ export interface LoadedDocument {
   version: string;
 }
 
+/** A line containing the searched text (see src/search.ts). */
+export interface SearchMatch {
+  /** 1-based. */
+  line: number;
+  text: string;
+  /** Position of the match in `text`. */
+  start: number;
+  length: number;
+}
+
+export interface SearchResult {
+  files: { path: string; matches: SearchMatch[]; total: number }[];
+  /** More files may match than are listed. */
+  truncated: boolean;
+}
+
 export interface DocumentSource {
   readonly kind: 'drafts' | 'server';
   /** Sidebar heading, e.g. "Drafts" or the root folder's name. */
@@ -39,6 +55,8 @@ export interface DocumentSource {
   list(): Promise<DocumentMeta[]>;
   /** Folders new documents can go in ("" = root); server mode only. */
   folders?(): Promise<string[]>;
+  /** Finds text inside the documents; server mode only. */
+  search?(query: string, signal: AbortSignal): Promise<SearchResult>;
   read(id: string): Promise<LoadedDocument>;
   /**
    * Overwrites the document. Rejects with ConflictError when it changed

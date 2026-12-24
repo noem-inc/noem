@@ -79,6 +79,35 @@ async function etagOf(path: string): Promise<string> {
   return response.headers.get('etag') ?? '';
 }
 
+describe('GET /api/search', () => {
+  it('returns matching lines', async () => {
+    const response = await call(
+      `/api/search?q=${encodeURIComponent('a -> b')}`,
+    );
+    expect(await response.json()).toEqual({
+      files: [
+        {
+          path: 'seq.puml',
+          total: 1,
+          matches: [{ line: 2, text: 'A -> B', start: 0, length: 6 }],
+        },
+      ],
+      truncated: false,
+    });
+  });
+
+  it('never reads outside the root', async () => {
+    await symlink(join(outside, 'secret.puml'), join(root, 'link.puml'));
+    const response = await call('/api/search?q=secret');
+    expect(await response.json()).toEqual({ files: [], truncated: false });
+  });
+
+  it('handles a missing and refuses an oversized query', async () => {
+    expect((await call('/api/search')).status).toBe(200);
+    expect((await call(`/api/search?q=${'x'.repeat(201)}`)).status).toBe(400);
+  });
+});
+
 describe('host guard (DNS rebinding)', () => {
   it.each([
     'localhost:4321',

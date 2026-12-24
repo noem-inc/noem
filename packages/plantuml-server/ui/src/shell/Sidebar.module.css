@@ -253,3 +253,66 @@
   border-radius: var(--radius);
   background: var(--bg);
 }
+
+/* --- Filter: matches inside files ----------------------------------------- */
+
+.sectionHeading {
+  margin: var(--space-3) 0 var(--space-1);
+  padding: 0 var(--space-1);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+
+.matchGroup {
+  margin-bottom: var(--space-2);
+}
+
+.matchFile {
+  margin: 0;
+  padding: 2px var(--space-2);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--font-size-small);
+}
+
+.match {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: var(--space-2);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius);
+  color: inherit;
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.lineNumber {
+  flex: none;
+  min-width: 2.5ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-muted);
+}
+
+.snippet {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+}
+
+.mark {
+  border-radius: 2px;
+  background: var(--editor-search);
+  color: inherit;
+}
+
+.more {
+  margin: 0;
+  padding: 0 var(--space-2);
+  font-size: 11px;
+  color: var(--fg-muted);
+}

@@ -30,8 +30,10 @@ Ctrl+C stops the server (press it twice to force).
 ## Features
 
 - **Diagram list**: every `.puml`, `.plantuml`, `.pu`, `.wsd` and `.iuml`
-  file under the folder, as a folder tree; type to filter by name or folder.
-  `.iuml` files are tagged as includes.
+  file under the folder, as a folder tree. `.iuml` files are tagged as
+  includes.
+- **Search**: type in the filter box to find diagrams by name or folder, and
+  lines inside the saved files (from 2 characters); pick a line to jump to it.
 - **Editor**: syntax highlighting, autocomplete for keywords, directives and
   include paths (local files and the standard library), find / replace, and
   the usual editing shortcuts. Cmd/Ctrl+click a local include to open it.

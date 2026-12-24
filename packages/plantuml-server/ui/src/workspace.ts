@@ -16,6 +16,7 @@ import {
   type DocumentMeta,
   type DocumentSource,
   NotFoundError,
+  type SearchResult,
   type StoreChange,
 } from './documents/types';
 import { choose } from './lib/choice';
@@ -157,6 +158,16 @@ export async function openDocument(
     report(error);
     return false;
   }
+}
+
+/** Lines containing the text, in the saved files (none for drafts). */
+export async function searchContents(
+  query: string,
+  signal: AbortSignal,
+): Promise<SearchResult> {
+  return (
+    (await store.search?.(query, signal)) ?? { files: [], truncated: false }
+  );
 }
 
 /** Files the open document can include; null when there are none (drafts). */
