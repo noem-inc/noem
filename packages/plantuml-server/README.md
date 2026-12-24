@@ -34,8 +34,9 @@ Ctrl+C stops the server (press it twice to force).
   includes.
 - **Search**: type in the filter box to find diagrams by name or folder, and
   lines inside the saved files (from 2 characters); pick a line to jump to it.
-- **Editor**: syntax highlighting, autocomplete for keywords, directives and
-  include paths (local files and the standard library), find / replace, and
+- **Editor**: syntax highlighting, autocomplete for keywords, directives,
+  the names used in the diagram, and include paths (local files and the
+  standard library), find / replace, and
   the usual editing shortcuts. Cmd/Ctrl+click a local include to open it.
 - **Preview**: renders as you type, keeps the last good diagram while the
   source has an error and links to the failing line; zoom, pan, fit, copy as
