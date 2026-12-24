@@ -18,6 +18,7 @@ import {
 import { CopyButton } from './CopyButton';
 import { Editor } from './Editor';
 import styles from './EditorPane.module.css';
+import { UsedBy } from './UsedBy';
 
 /** Editor with a header: document name, unsaved marker, Save. */
 export function EditorPane() {
@@ -62,6 +63,7 @@ export function EditorPane() {
           </span>
         )}
         <span class={styles.spacer} />
+        {open && <UsedBy id={open.meta.id} />}
         <CopyButton />
         <button
           type="button"

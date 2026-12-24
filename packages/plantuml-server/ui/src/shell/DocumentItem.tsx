@@ -1,8 +1,9 @@
 import type { DocumentMeta } from '../documents/types';
 import { now, relativeTime } from '../lib/relative-time';
 import {
+  askToDelete,
+  brokenIncludesOf,
   current,
-  deleteDocument,
   dirty,
   hrefFor,
   renameDocument,
@@ -60,6 +61,8 @@ export function DocumentItem({
   // Non-default extensions are shown (".iuml", ".wsd"); ".puml" is implied.
   const ext = doc.ext && doc.ext !== '.puml' ? doc.ext : '';
   const deleteLabel = isServer() ? 'Move to Trash' : 'Delete';
+  const broken = brokenIncludesOf(doc.id);
+  const brokenLabel = `Include not found: ${broken.join(', ')}`;
   const updated = relativeTime(doc.updatedAt, now.value);
 
   return (
@@ -96,6 +99,16 @@ export function DocumentItem({
               include
             </span>
           )}
+          {broken.length > 0 && (
+            <span
+              class={styles.broken}
+              role="img"
+              aria-label={brokenLabel}
+              title={brokenLabel}
+            >
+              {'\u26A0\uFE0E'}
+            </span>
+          )}
           {active && dirty.value && (
             <span class={styles.dirty} title="Unsaved changes">
               {' '}
@@ -127,14 +140,7 @@ export function DocumentItem({
           title={deleteLabel}
           aria-label={`${deleteLabel} ${doc.name}`}
           tabIndex={-1}
-          onClick={() => {
-            const question = isServer()
-              ? `Move "${doc.id}" to the Trash?`
-              : `Delete "${doc.name}"? This cannot be undone.`;
-            if (confirm(question)) {
-              void deleteDocument(doc.id);
-            }
-          }}
+          onClick={() => void askToDelete(doc)}
         >
           ×
         </button>

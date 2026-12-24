@@ -15,6 +15,7 @@ import {
   ConflictError,
   type DocumentMeta,
   type DocumentSource,
+  type IncludeGraph,
   NotFoundError,
   type SearchResult,
   type StoreChange,
@@ -111,6 +112,61 @@ export async function refreshList(): Promise<void> {
   if (store.folders) {
     folders.value = await store.folders();
   }
+  void refreshIncludes(); // the list does not wait for it
+}
+
+const includeGraph = signal<IncludeGraph>({ usedBy: {}, broken: {} });
+let includesRequest = 0;
+
+/** On failure the last known graph stays; the next refresh tries again. */
+async function refreshIncludes(): Promise<void> {
+  const request = ++includesRequest;
+  const graph = await store.includes?.().catch(() => undefined);
+  if (graph && request === includesRequest) {
+    includeGraph.value = graph;
+  }
+}
+
+/** Ids of the documents that include this one directly. */
+export const usersOf = (id: string): string[] =>
+  includeGraph.value.usedBy[id] ?? [];
+
+/** Include paths in this document (as saved) that lead to no file. */
+export const brokenIncludesOf = (id: string): string[] =>
+  includeGraph.value.broken[id] ?? [];
+
+const MAX_USERS_NAMED = 8;
+
+/**
+ * Asks before an action that breaks the includes of other documents.
+ * undefined: nothing includes this one, so nothing was asked.
+ */
+async function confirmBreaking(
+  id: string,
+  title: string,
+  action: string,
+): Promise<boolean | undefined> {
+  await refreshIncludes();
+  const users = usersOf(id);
+  if (users.length === 0) {
+    return undefined;
+  }
+  const named = users.slice(0, MAX_USERS_NAMED);
+  const more = users.length - named.length;
+  const answer = await choose({
+    title,
+    message: [
+      `${users.length === 1 ? 'This file includes it and' : `These ${users.length} files include it and`} will stop rendering correctly until updated:`,
+      '',
+      ...named,
+      ...(more > 0 ? [`and ${more} more`] : []),
+    ].join('\n'),
+    options: [
+      { id: 'cancel', label: 'Cancel' },
+      { id: 'continue', label: action, variant: 'danger' },
+    ],
+  });
+  return answer === 'continue';
 }
 
 /**
@@ -595,6 +651,11 @@ export async function renameDocument(
   id: string,
   name: string,
 ): Promise<string | null> {
+  if (
+    (await confirmBreaking(id, `Rename "${id}"?`, 'Rename anyway')) === false
+  ) {
+    return null;
+  }
   try {
     const meta = await store.rename(id, name);
     const open = current.value;
@@ -613,7 +674,17 @@ export async function renameDocument(
   }
 }
 
-export async function deleteDocument(id: string): Promise<void> {
+/** Deletes a document after asking. */
+export async function askToDelete({ id, name }: DocumentMeta): Promise<void> {
+  const title = server.value
+    ? `Move "${id}" to the Trash?`
+    : `Delete "${name}"? This cannot be undone.`;
+  if ((await confirmBreaking(id, title, 'Move to Trash')) ?? confirm(title)) {
+    await deleteDocument(id);
+  }
+}
+
+async function deleteDocument(id: string): Promise<void> {
   try {
     const open = current.value;
     // The open document: only if unchanged since loaded (server: If-Match).

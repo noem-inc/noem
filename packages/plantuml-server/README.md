@@ -48,7 +48,10 @@ Ctrl+C stops the server (press it twice to force).
   template, rename, delete (moves to the system trash).
 - **Includes**: local `!include` paths resolve relative to the including
   file; standard-library includes (`<C4/C4_Context>`, `<awslib14/...>`, ...)
-  are bundled.
+  are bundled. "Used by" above the editor lists the files that include the
+  open one, renaming or deleting such a file asks first, and files with an
+  include that leads nowhere are marked in the list. (Paths built from
+  variables, and includes inside `!if` or procedures, are never marked.)
 - **Live updates**: changes made by other programs show up immediately (see
   below).
 - Light, dark or system theme; diagrams always render on a light card so

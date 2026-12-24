@@ -79,6 +79,20 @@ async function etagOf(path: string): Promise<string> {
   return response.headers.get('etag') ?? '';
 }
 
+describe('GET /api/includes', () => {
+  it('returns users and broken includes', async () => {
+    await writeFile(
+      join(root, 'aws', 'etl.puml'),
+      '!include ../seq.puml\n!include gone.iuml\n',
+    );
+    const response = await call('/api/includes');
+    expect(await response.json()).toEqual({
+      usedBy: { 'seq.puml': ['aws/etl.puml'] },
+      broken: { 'aws/etl.puml': ['gone.iuml'] },
+    });
+  });
+});
+
 describe('GET /api/search', () => {
   it('returns matching lines', async () => {
     const response = await call(

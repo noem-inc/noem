@@ -14,6 +14,7 @@ import {
   saveTextFile,
   trashTextFile,
 } from './files.js';
+import { includeGraphReader } from './includes.js';
 import { scanRoot } from './scan.js';
 import { MAX_QUERY_LENGTH, searchFiles } from './search.js';
 import { apiGuard, hostGuard, securityHeaders } from './security.js';
@@ -93,6 +94,9 @@ export function createApp({
     c.json<HealthResponse>({ mode: 'server', root: rootDir, version }),
   );
   api.get('/diagrams', async (c) => c.json(await scanRoot(rootDir)));
+  // Which listed files include which, and includes that lead nowhere.
+  const includeGraph = includeGraphReader(rootDir);
+  api.get('/includes', async (c) => c.json(await includeGraph()));
   // Text search in the listed files: ?q=<text> -> SearchResult.
   api.get('/search', async (c) => {
     const query = c.req.query('q') ?? '';

@@ -49,6 +49,14 @@ export interface SearchResult {
   truncated: boolean;
 }
 
+/** Who includes whom, from the saved files (see src/includes.ts). */
+export interface IncludeGraph {
+  /** Id -> ids of the documents that include it directly. */
+  usedBy: Record<string, string[]>;
+  /** Id -> its include paths, as written, that lead to no file. */
+  broken: Record<string, string[]>;
+}
+
 export interface DocumentSource {
   readonly kind: 'drafts' | 'server';
   /** Sidebar heading, e.g. "Drafts" or the root folder's name. */
@@ -61,6 +69,8 @@ export interface DocumentSource {
   folders?(): Promise<string[]>;
   /** Finds text inside the documents; server mode only. */
   search?(query: string, signal: AbortSignal): Promise<SearchResult>;
+  /** Server mode only. */
+  includes?(): Promise<IncludeGraph>;
   read(id: string): Promise<LoadedDocument>;
   /**
    * Overwrites the document. Rejects with ConflictError when it changed

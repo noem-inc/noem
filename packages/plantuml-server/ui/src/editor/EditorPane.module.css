@@ -153,3 +153,33 @@
   flex: 1;
   min-height: 0;
 }
+
+/* Popover, placed under its button by UsedBy.tsx. */
+.usedBy {
+  position: fixed;
+  inset: auto;
+  max-width: min(420px, 90vw);
+  max-height: 50vh;
+  margin: 0;
+  padding: var(--space-1);
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-subtle);
+  color: var(--fg);
+  font-size: var(--font-size-small);
+}
+
+.usedByLink {
+  display: block;
+  padding: 4px var(--space-2);
+  border-radius: var(--radius);
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.usedByLink:hover,
+.usedByLink:focus-visible {
+  background: var(--bg-hover);
+}
