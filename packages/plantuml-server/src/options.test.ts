@@ -42,8 +42,14 @@ describe('parseCli', () => {
       port: DEFAULT_PORT,
       host: DEFAULT_HOST,
       allowedHosts: [],
+      readOnly: false,
       open: false,
     });
+  });
+
+  it('--read-only', async () => {
+    const options = await serve(['--root-dir', '.', '--read-only']);
+    expect(options.readOnly).toBe(true);
   });
 
   it('accepts --flag=value, short flags and repeated hosts', async () => {

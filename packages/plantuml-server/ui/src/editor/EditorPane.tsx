@@ -10,6 +10,7 @@ import {
   diskState,
   keepMine,
   notice,
+  readOnly,
   reloadFromDisk,
   renameDocument,
   save,
@@ -41,8 +42,12 @@ export function EditorPane() {
           <button
             type="button"
             class={styles.name}
-            disabled={!open}
-            title={open ? `${open.meta.name} (double-click to rename)` : ''}
+            disabled={!open || readOnly.value}
+            title={
+              open && !readOnly.value
+                ? `${open.meta.name} (double-click to rename)`
+                : open?.meta.name
+            }
             onDblClick={() => {
               renaming.value = true;
             }}
@@ -65,16 +70,18 @@ export function EditorPane() {
         <span class={styles.spacer} />
         {open && <UsedBy id={open.meta.id} />}
         <CopyButton />
-        <button
-          type="button"
-          class={styles.save}
-          disabled={!open || !dirty.value || saving.value}
-          title={`Save (${keyLabel(SAVE.keys[0] ?? [])})`}
-          aria-keyshortcuts="Meta+S Control+S"
-          onClick={() => void save()}
-        >
-          {saving.value ? 'Saving…' : 'Save'}
-        </button>
+        {!readOnly.value && (
+          <button
+            type="button"
+            class={styles.save}
+            disabled={!open || !dirty.value || saving.value}
+            title={`Save (${keyLabel(SAVE.keys[0] ?? [])})`}
+            aria-keyshortcuts="Meta+S Control+S"
+            onClick={() => void save()}
+          >
+            {saving.value ? 'Saving…' : 'Save'}
+          </button>
+        )}
       </div>
       {notice.value && (
         <div class={styles.notice} role="alert">
@@ -112,13 +119,15 @@ export function EditorPane() {
       {open && diskState.value === 'removed' && (
         <div class={styles.disk} role="status">
           <span>Deleted or renamed on disk.</span>
-          <button
-            type="button"
-            class={styles.diskButton}
-            onClick={() => void save()}
-          >
-            Save to recreate
-          </button>
+          {!readOnly.value && (
+            <button
+              type="button"
+              class={styles.diskButton}
+              onClick={() => void save()}
+            >
+              Save to recreate
+            </button>
+          )}
           <button
             type="button"
             class={styles.diskButton}

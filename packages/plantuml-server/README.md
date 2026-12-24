@@ -73,6 +73,7 @@ Ctrl+C stops the server (press it twice to force).
 | `-p, --port <n>` | `4321` | Port to listen on; `0` picks a free one |
 | `--host <addr>` | `127.0.0.1` | Interface to listen on; `0.0.0.0` = all (prints a warning, see Security) |
 | `--allowed-host <name>` | | Extra hostname the server answers to, e.g. `mac.local` (repeatable) |
+| `--read-only` | off | View only: nothing can be saved, created, renamed or deleted (see Security) |
 | `-o, --open` | off | Open the page in the default browser (`BROWSER` picks another command; `BROWSER=none` disables) |
 | `-h, --help` | | Show help |
 | `-v, --version` | | Show the version |
@@ -151,7 +152,9 @@ files under the root folder. So by default it only listens on `127.0.0.1`
 - File access is confined to the root folder, symlinks included.
 
 `--host 0.0.0.0` makes your diagrams readable and writable by everyone on
-the network; only use it on networks you trust.
+the network; only use it on networks you trust. To share diagrams for viewing,
+add `--read-only`: the server then refuses every change, whatever client sends
+it. Everyone can still read all diagrams under the root folder.
 
 ## Static deploy (no server)
 

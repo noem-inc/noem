@@ -15,7 +15,7 @@ import {
 } from '../document';
 import { minimalChange } from '../lib/text-diff';
 import { theme } from '../theme';
-import { includeFiles, openInclude } from '../workspace';
+import { includeFiles, openInclude, readOnly } from '../workspace';
 import styles from './Editor.module.css';
 import { editorTheme } from './editor-theme';
 import { errorLine as errorLineExtension, setErrorLine } from './error-line';
@@ -36,6 +36,7 @@ export function Editor() {
       return;
     }
     const darkMode = new Compartment();
+    const editing = new Compartment();
     // A fresh state per opened document: no undo history across files.
     const createState = (doc: string) =>
       EditorState.create({
@@ -52,6 +53,7 @@ export function Editor() {
           errorLineExtension(),
           editorTheme,
           darkMode.of(EditorView.darkTheme.of(theme.peek() === 'dark')),
+          editing.of(EditorState.readOnly.of(readOnly.peek())),
           EditorView.contentAttributes.of({ 'aria-label': 'PlantUML source' }),
           EditorView.updateListener.of((update) => {
             const text = update.state.doc.toString();
@@ -79,6 +81,12 @@ export function Editor() {
         effects: darkMode.reconfigure(
           EditorView.darkTheme.of(theme.value === 'dark'),
         ),
+      });
+    });
+    // Known only once the server has answered. The cursor keeps working.
+    const disposeEditing = effect(() => {
+      view.dispatch({
+        effects: editing.reconfigure(EditorState.readOnly.of(readOnly.value)),
       });
     });
     // External document changes replace the editor content; our own edits
@@ -136,6 +144,7 @@ export function Editor() {
 
     return () => {
       disposeTheme();
+      disposeEditing();
       disposeSource();
       disposeErrorLine();
       disposeReveal();

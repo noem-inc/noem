@@ -79,6 +79,51 @@ async function etagOf(path: string): Promise<string> {
   return response.headers.get('etag') ?? '';
 }
 
+describe('read-only', () => {
+  beforeEach(() => {
+    app = createApp({
+      rootDir: root,
+      uiDir: null,
+      version: '1.2.3',
+      allowedHosts: [],
+      readOnly: true,
+    });
+  });
+
+  it('refuses every change and leaves the files alone', async () => {
+    const before = await readFile(join(root, 'seq.puml'), 'utf8');
+    const requests: [string, string, unknown?][] = [
+      ['PUT', '/api/files/seq.puml', { content: 'x' }],
+      ['PATCH', '/api/files/seq.puml', { name: 'other' }],
+      ['POST', '/api/files', { name: 'new', content: '' }],
+      ['DELETE', '/api/files/seq.puml'],
+    ];
+    for (const [method, path, body] of requests) {
+      const init = body ? json(body) : { headers: {} };
+      const response = await call(path, {
+        ...init,
+        method,
+        headers: { ...init.headers, 'if-match': '*' },
+      });
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({
+        error: 'This server is read-only.',
+      });
+    }
+    expect((await readdir(root)).sort()).toEqual(['aws', 'seq.puml']);
+    expect(await readFile(join(root, 'seq.puml'), 'utf8')).toBe(before);
+    expect(trashed).toEqual([]);
+  });
+
+  it('still reads, and says so', async () => {
+    for (const path of ['files/seq.puml', 'diagrams', 'search?q=ab']) {
+      expect((await call(`/api/${path}`)).status).toBe(200);
+    }
+    const health = await (await call('/api/health')).json();
+    expect(health).toMatchObject({ readOnly: true });
+  });
+});
+
 describe('GET /api/includes', () => {
   it('returns users and broken includes', async () => {
     await writeFile(
@@ -218,6 +263,7 @@ describe('GET /api/health and /api/diagrams', () => {
       mode: 'server',
       root,
       version: '1.2.3',
+      readOnly: false,
     });
   });
 

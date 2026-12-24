@@ -9,8 +9,9 @@ import {
   hrefFor,
   newDocument,
   openAtLine,
-  renamingId,
+  readOnly,
   server,
+  startRenaming,
   storeDescription,
   storeTitle,
 } from '../workspace';
@@ -85,7 +86,7 @@ function onTreeKeyDown(
     case 'F2':
       // Rename the focused document (the row's buttons are not tabbable).
       if (row?.dataset.id) {
-        renamingId.value = row.dataset.id;
+        startRenaming(row.dataset.id);
       }
       break;
     case 'Escape':
@@ -190,15 +191,17 @@ export function Sidebar() {
         <h2 class={styles.heading} title={storeDescription.value}>
           {storeTitle.value}
         </h2>
-        <button
-          type="button"
-          class={styles.newButton}
-          title={`New ${noun} (${keyLabel(NEW_DRAFT.keys[0] ?? [])})`}
-          aria-keyshortcuts="Control+Alt+N"
-          onClick={() => void newDocument()}
-        >
-          + New
-        </button>
+        {!readOnly.value && (
+          <button
+            type="button"
+            class={styles.newButton}
+            title={`New ${noun} (${keyLabel(NEW_DRAFT.keys[0] ?? [])})`}
+            aria-keyshortcuts="Control+Alt+N"
+            onClick={() => void newDocument()}
+          >
+            + New
+          </button>
+        )}
       </div>
       {isServer ? (
         <div key="summary" class={styles.summary}>

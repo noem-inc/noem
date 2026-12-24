@@ -54,6 +54,8 @@ interface OpenDocument {
 
 export const ready = signal(false);
 export const server = signal<ServerInfo | null>(null);
+/** Nothing can be edited or saved (server started with --read-only). */
+export const readOnly = computed(() => server.value?.readOnly ?? false);
 export const documents = signal<DocumentMeta[]>([]);
 /** Folders new documents can go in ("" = root); server mode only. */
 export const folders = signal<string[]>(['']);
@@ -279,7 +281,7 @@ export async function openAtLine(
 
 export async function save({ overwrite = false } = {}): Promise<void> {
   const open = current.value;
-  if (!open || saving.value) {
+  if (!open || saving.value || readOnly.value) {
     return;
   }
   if (diskState.value === 'removed') {
@@ -567,6 +569,13 @@ async function resolveConflict(message: string): Promise<void> {
 /** Document whose name is being edited inline (new drafts start there). */
 export const renamingId = signal<string | null>(null);
 
+/** Shows the name input of a list item. */
+export function startRenaming(id: string): void {
+  if (!readOnly.value) {
+    renamingId.value = id;
+  }
+}
+
 /** Creates a document, opens it (new history entry) and starts renaming. */
 async function createAndOpen(
   name: string,
@@ -586,6 +595,9 @@ async function createAndOpen(
  * creating, so a cancelled prompt leaves no empty draft behind.
  */
 export async function newDocument(): Promise<void> {
+  if (readOnly.value) {
+    return;
+  }
   if (store.kind === 'server') {
     newDialogOpen.value = true;
     return;

@@ -27,6 +27,8 @@ export interface AppOptions {
   version: string;
   /** Extra Host header names to accept (see security.ts). */
   allowedHosts: readonly string[];
+  /** Refuse every request that would change a file. */
+  readOnly?: boolean;
   /** Live updates for GET /api/events; omitted = 404 (UI copes). */
   events?: EventHub;
 }
@@ -36,6 +38,7 @@ export interface HealthResponse {
   mode: 'server';
   root: string;
   version: string;
+  readOnly: boolean;
 }
 
 const IMMUTABLE = 'public, max-age=31536000, immutable';
@@ -75,6 +78,7 @@ export function createApp({
   uiDir,
   version,
   allowedHosts,
+  readOnly = false,
   events,
 }: AppOptions): Hono {
   const app = new Hono();
@@ -90,8 +94,22 @@ export function createApp({
     // API responses reflect the file system: never reuse a cached copy.
     c.header('Cache-Control', 'no-store');
   });
+  if (readOnly) {
+    // By method, not by route: a new route cannot be forgotten here.
+    api.use(async (c, next) => {
+      if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
+        throw new FileError(403, 'This server is read-only.');
+      }
+      await next();
+    });
+  }
   api.get('/health', (c) =>
-    c.json<HealthResponse>({ mode: 'server', root: rootDir, version }),
+    c.json<HealthResponse>({
+      mode: 'server',
+      root: rootDir,
+      version,
+      readOnly,
+    }),
   );
   api.get('/diagrams', async (c) => c.json(await scanRoot(rootDir)));
   // Which listed files include which, and includes that lead nowhere.

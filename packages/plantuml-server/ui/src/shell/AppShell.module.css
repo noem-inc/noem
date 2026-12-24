@@ -31,6 +31,16 @@
   flex: 1;
 }
 
+.badge {
+  padding: 1px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--fg-muted);
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+  cursor: default;
+}
+
 .offline,
 .live {
   display: inline-flex;
