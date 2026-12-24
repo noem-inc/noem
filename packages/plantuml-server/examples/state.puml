@@ -1,0 +1,13 @@
+@startuml state
+[*] --> Idle
+Idle --> Busy : start
+state Busy {
+  state "Waiting for input" as waiting
+  [*] --> waiting
+  waiting --> Running
+  Running --> waiting : more
+}
+Busy --> Idle : cancel
+Busy --> [*] : done
+note right of Idle : Nothing to do
+@enduml

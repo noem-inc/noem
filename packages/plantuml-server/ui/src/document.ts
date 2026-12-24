@@ -34,9 +34,13 @@ export const errorLine = computed(() => {
 
 /**
  * Ask the editor to move the cursor to a line, selecting `text` if the line
- * contains it (new object = new request).
+ * contains it, at `column` or else the first one (new object = new request).
  */
-export const revealLine = signal<{ line: number; text?: string } | null>(null);
+export const revealLine = signal<{
+  line: number;
+  text?: string;
+  column?: number;
+} | null>(null);
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 

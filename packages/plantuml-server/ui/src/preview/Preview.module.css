@@ -136,6 +136,15 @@
   cursor: grabbing;
 }
 
+/* Over an element whose source line is known. */
+.canvas[data-on-element]:not([data-panning="true"]) {
+  cursor: pointer;
+}
+
+.canvas [data-hovered] {
+  filter: drop-shadow(0 0 2px var(--accent));
+}
+
 .canvas a {
   cursor: pointer;
 }

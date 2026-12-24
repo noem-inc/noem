@@ -1,0 +1,4 @@
+@startuml broken-missing
+!include parts/missing.iuml
+component app
+@enduml

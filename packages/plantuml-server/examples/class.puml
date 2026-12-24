@@ -1,0 +1,21 @@
+@startuml class
+package Orders {
+  class Order {
+    +id: string
+    +total(): number
+  }
+  interface "Order Store" as Store
+  enum Status {
+    OPEN
+    PAID
+  }
+}
+class Customer
+abstract class Payment
+
+Customer "1" --> "*" Order : places
+Order --> Status
+Order --> Payment : paid by
+Store <|.. SqlStore
+note left of Order : Totals include tax
+@enduml

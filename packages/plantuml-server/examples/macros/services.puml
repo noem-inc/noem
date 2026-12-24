@@ -1,0 +1,13 @@
+@startuml services
+!include service.iuml
+
+$service(orders, "Orders")
+$service(billing, "Billing")
+
+!foreach $name in ["mail", "sms"]
+component $name
+billing --> $name
+!endfor
+
+orders --> billing : invoices
+@enduml

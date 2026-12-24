@@ -105,9 +105,11 @@ export function Editor() {
         return;
       }
       const line = view.state.doc.line(request.line);
-      const { text = '' } = request;
+      const { text = '', column = 0 } = request;
       // -1: the line changed since it was searched (unsaved edits).
-      const index = line.text.indexOf(text);
+      const index = line.text.startsWith(text, column)
+        ? column
+        : line.text.indexOf(text);
       const from = line.from + Math.max(0, index);
       const range = EditorSelection.range(
         from,

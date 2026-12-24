@@ -1,0 +1,19 @@
+@startuml component
+actor User
+cloud Internet {
+  [CDN] as cdn
+}
+node "Web Server" as web {
+  [API Gateway] as api
+  component Worker
+  queue Jobs
+}
+database "Main DB" as db
+
+User --> cdn
+cdn --> api : HTTPS
+api --> db : reads
+api --> db : writes
+api --> Jobs
+Jobs --> Worker
+@enduml

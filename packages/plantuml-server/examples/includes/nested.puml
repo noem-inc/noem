@@ -1,0 +1,5 @@
+@startuml nested
+!include parts/outer.iuml
+gateway --> inner
+inner --> outer
+@enduml

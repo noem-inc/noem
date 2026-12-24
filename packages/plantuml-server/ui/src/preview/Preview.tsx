@@ -1,6 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
-import { errorSvg, rendering, revealLine, status, svg } from '../document';
+import {
+  errorSvg,
+  rendering,
+  revealLine,
+  source,
+  status,
+  svg,
+} from '../document';
 import { canCopyImage } from '../lib/clipboard';
 import { useCopied } from '../lib/use-copied';
 import {
@@ -9,11 +16,15 @@ import {
   errorDocument,
   openAtLine,
 } from '../workspace';
+import { describeElement, elementAt } from './diagram-target';
 import { downloadPng, downloadSvg, svgSize } from './export';
 import styles from './Preview.module.css';
+import { findSourceSpot } from './source-line';
 import { clampZoom, fitZoom, manualZoom, nextStep, zoomMode } from './zoom';
 
 const CANVAS_PADDING = 16;
+/** A press that moves less than this is a click, not a pan. */
+const CLICK_DISTANCE = 4;
 
 function StatusText() {
   const s = status.value;
@@ -273,7 +284,42 @@ export function Preview() {
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
-  // Drag to pan (links stay clickable).
+  /** The element at a point that leads to a source line, and that line. */
+  const targetAt = (x: number, y: number) => {
+    const element = paper.current && elementAt(paper.current, x, y);
+    const spot =
+      element &&
+      findSourceSpot(
+        source.peek(),
+        describeElement(paper.current as Element, element),
+        rendering.peek() || status.peek().kind === 'error',
+      );
+    return spot ? { element, spot } : null;
+  };
+
+  // Marks the element under the pointer that a click would look up. The SVG
+  // is not Preact's, so its elements can carry the attribute.
+  const hovered = useRef<Element | null>(null);
+  const setHovered = (element: Element | null) => {
+    if (element !== hovered.current) {
+      hovered.current?.removeAttribute('data-hovered');
+      element?.setAttribute('data-hovered', '');
+      hovered.current = element;
+      canvas.current?.toggleAttribute('data-on-element', !!element);
+    }
+  };
+  const onPointerMove = (event: PointerEvent) => {
+    if (event.buttons === 0 && event.pointerType === 'mouse') {
+      const onLink = (event.target as Element).closest('a');
+      setHovered(
+        onLink
+          ? null
+          : (targetAt(event.clientX, event.clientY)?.element ?? null),
+      );
+    }
+  };
+
+  // Drag to pan, click to go to the source (links stay clickable).
   const onPointerDown = (event: PointerEvent) => {
     const el = canvas.current;
     if (
@@ -285,20 +331,38 @@ export function Preview() {
     }
     event.preventDefault();
     el.setPointerCapture(event.pointerId);
-    el.dataset.panning = 'true';
     let lastX = event.clientX;
     let lastY = event.clientY;
+    const { clientX: startX, clientY: startY, button } = event;
+    let moved = false;
     const onMove = (e: PointerEvent) => {
+      if (
+        !moved &&
+        Math.hypot(e.clientX - startX, e.clientY - startY) < CLICK_DISTANCE
+      ) {
+        return;
+      }
+      if (!moved) {
+        moved = true;
+        el.dataset.panning = 'true';
+        setHovered(null);
+      }
       el.scrollLeft -= e.clientX - lastX;
       el.scrollTop -= e.clientY - lastY;
       lastX = e.clientX;
       lastY = e.clientY;
     };
-    const onUp = () => {
+    const onUp = (e: PointerEvent) => {
       delete el.dataset.panning;
       el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerup', onUp);
       el.removeEventListener('pointercancel', onUp);
+      if (e.type === 'pointerup' && !moved && button === 0) {
+        const target = targetAt(startX, startY);
+        if (target) {
+          revealLine.value = target.spot;
+        }
+      }
     };
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerup', onUp);
@@ -309,7 +373,13 @@ export function Preview() {
     <section class={styles.preview} aria-label="Diagram preview">
       <Toolbar zoom={zoom} />
       <ErrorBanner />
-      <div ref={canvas} class={styles.canvas} onPointerDown={onPointerDown}>
+      <div
+        ref={canvas}
+        class={styles.canvas}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerLeave={() => setHovered(null)}
+      >
         {shown && (
           <div
             ref={paper}

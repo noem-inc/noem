@@ -81,6 +81,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     items: [
       { description: 'Zoom', keys: [['Mod']], note: '+ scroll, or pinch' },
       { description: 'Pan', keys: [], note: 'Drag the diagram' },
+      { description: 'Go to source line', keys: [], note: 'Click an element' },
     ],
   },
   {

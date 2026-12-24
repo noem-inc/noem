@@ -1,0 +1,11 @@
+@startuml object
+object Config {
+  retries = 3
+}
+map Limits {
+  max => 10
+  min => 1
+}
+Config : timeout = 30
+Config --> Limits
+@enduml

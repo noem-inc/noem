@@ -1,0 +1,13 @@
+@startuml usecase
+left to right direction
+actor "Shop Customer" as customer
+actor Admin
+rectangle Shop {
+  usecase "Buy things" as buy
+  usecase "Pay" as pay
+  usecase (Manage stock) as stock
+}
+customer --> buy
+buy .> pay : include
+Admin --> stock
+@enduml

@@ -1,0 +1,6 @@
+' A service with its own database
+!procedure $service($id, $label)
+  component "$label" as $id
+  database "$label DB" as $id##_db
+  $id --> $id##_db
+!endprocedure

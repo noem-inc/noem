@@ -41,6 +41,10 @@ Ctrl+C stops the server (press it twice to force).
   source has an error and links to the failing line; zoom, pan, fit, copy as
   an image, and download as SVG or PNG. (Browsers only allow copying images
   on `localhost` or HTTPS; the button is hidden elsewhere.)
+- **Click to source**: click an element or arrow in the diagram to jump to its
+  line in the editor. Works for sequence, class, component, use case, state
+  and object diagrams, and for library macros such as C4 and AWS; activity
+  diagrams and mind maps have no line information.
 - **Copy code**: copies the editor's text (unsaved edits too) with local
   includes and themes inlined, so it renders in any PlantUML editor.
   Standard-library and URL includes are kept as they are.

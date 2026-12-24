@@ -1,0 +1,18 @@
+@startuml container
+!include <C4/C4_Container>
+title Shop: web, api and db
+
+Person(user, "Customer")
+System_Boundary(shop, "Shop") {
+  Container(web, "Web", "React", "Storefront")
+  Container(api, "API", "Go", "Orders and payments")
+  ContainerDb(db, "Database", "Postgres")
+}
+System_Ext(pay, "Payments")
+
+Rel(user, web, "Uses")
+Rel(web, api, "Calls")
+Rel(api, db, "Reads")
+Rel(api, db, "Writes")
+Rel(api, pay, "Charges cards with")
+@enduml

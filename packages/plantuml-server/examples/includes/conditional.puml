@@ -1,0 +1,6 @@
+@startuml conditional
+!if %false()
+!include parts/never.iuml
+!endif
+component app
+@enduml

@@ -1,0 +1,4 @@
+@startuml broken-inside
+!include parts/syntax-error.iuml
+component app
+@enduml

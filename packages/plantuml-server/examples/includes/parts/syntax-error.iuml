@@ -1,0 +1,3 @@
+' Fails on purpose
+component fine
+this is @@ not valid
