@@ -47,6 +47,8 @@ Ctrl+C stops the server (press it twice to force).
   diagrams and mind maps have no line information. The other way around, the
   elements drawn by the editor's current line are highlighted and scrolled into
   view.
+- **Present**: only the diagram, enlarged and full screen; the controls hide
+  while the mouse rests. Esc returns to the editor.
 - **Copy code**: copies the editor's text (unsaved edits too) with local
   includes and themes inlined, so it renders in any PlantUML editor.
   Standard-library and URL includes are kept as they are.
@@ -128,6 +130,7 @@ Press `?` (outside the editor) for the full list. The main ones:
 | --- | --- | --- |
 | Save | Cmd+S | Ctrl+S |
 | New diagram | Ctrl+Option+N | Ctrl+Alt+N |
+| Present the diagram | Ctrl+Option+P | Ctrl+Alt+P |
 | Autocomplete | Ctrl+Space | Ctrl+Space |
 | Open an included file | Cmd+click its path | Ctrl+click its path |
 | Toggle comment | Cmd+/ | Ctrl+/ |

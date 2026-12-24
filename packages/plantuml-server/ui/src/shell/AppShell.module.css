@@ -104,3 +104,16 @@
   min-width: 0;
   min-height: 0;
 }
+
+/* Presenting: only the diagram. */
+.shell[data-presenting="true"] {
+  display: block;
+}
+
+.shell[data-presenting="true"] > :is(.header, .sidebar) {
+  display: none;
+}
+
+.shell[data-presenting="true"] > .main {
+  height: 100%;
+}

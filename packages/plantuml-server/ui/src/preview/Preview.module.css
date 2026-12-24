@@ -171,3 +171,41 @@
   opacity: 0.45;
   transition: opacity 0.15s;
 }
+
+/* --- Presenting: the diagram, centered, with floating controls ------------ */
+
+.preview[data-presenting="true"] {
+  position: relative;
+}
+
+.preview[data-presenting="true"] .toolbar {
+  position: absolute;
+  z-index: 1;
+  top: var(--space-2);
+  right: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  transition: opacity 0.2s;
+}
+
+.preview[data-presenting="true"] :is(.status, .bannerButton, [data-export]) {
+  display: none;
+}
+
+.preview[data-presenting="true"] .canvas {
+  display: grid;
+  place-content: safe center;
+}
+
+.preview[data-presenting="true"] [data-current] {
+  filter: none;
+}
+
+/* Kept while a control has keyboard focus. */
+.preview[data-idle="true"] .toolbar:not(:has(:focus-visible)) {
+  opacity: 0;
+}
+
+.preview[data-idle="true"] .canvas {
+  cursor: none;
+}

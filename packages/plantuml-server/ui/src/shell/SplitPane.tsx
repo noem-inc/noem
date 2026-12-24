@@ -15,6 +15,8 @@ interface SplitPaneProps {
   label: string;
   first: ComponentChildren;
   second: ComponentChildren;
+  /** Shows only the second pane; the first stays mounted. */
+  secondOnly?: boolean;
 }
 
 const KEY_STEP = 0.02;
@@ -41,6 +43,7 @@ export function SplitPane({
   label,
   first,
   second,
+  secondOnly = false,
 }: SplitPaneProps) {
   const ratio = ratioSignal(id, initialRatio);
   const container = useRef<HTMLDivElement>(null);
@@ -91,6 +94,7 @@ export function SplitPane({
     <div
       ref={container}
       class={styles.split}
+      data-second-only={secondOnly}
       style={{
         gridTemplateColumns: `minmax(${minSize}px, ${r}fr) var(--handle-size) minmax(${minSize}px, ${1 - r}fr)`,
       }}

@@ -4,6 +4,18 @@
   min-height: 0;
 }
 
+.split[data-second-only="true"] {
+  display: block;
+}
+
+.split[data-second-only="true"] > :not(:last-child) {
+  display: none;
+}
+
+.split[data-second-only="true"] > :last-child {
+  height: 100%;
+}
+
 .pane {
   min-width: 0;
   min-height: 0;

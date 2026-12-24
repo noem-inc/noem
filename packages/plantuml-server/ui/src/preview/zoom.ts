@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
 
-/** `fit`: scale to the pane (never above 100%); `manual`: fixed level. */
+/** `fit`: scale to the pane (above 100% only when presenting); `manual`: fixed level. */
 export type ZoomMode = 'fit' | 'manual';
 
 export const zoomMode = signal<ZoomMode>('fit');
@@ -24,14 +24,15 @@ export function nextStep(current: number, direction: 1 | -1): number {
   return step ?? current;
 }
 
-/** Fit `content` into `available` (both in px), capped at 100%. */
+/** Fit `content` into `available` (both in px), at most at `max`. */
 export function fitZoom(
   content: { width: number; height: number },
   available: { width: number; height: number },
+  max = 1,
 ): number {
   return clampZoom(
     Math.min(
-      1,
+      max,
       available.width / content.width,
       available.height / content.height,
     ),

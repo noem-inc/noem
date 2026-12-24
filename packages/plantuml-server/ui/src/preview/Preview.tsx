@@ -10,6 +10,8 @@ import {
   svg,
 } from '../document';
 import { canCopyImage } from '../lib/clipboard';
+import { keyLabel } from '../lib/platform';
+import { PRESENT } from '../lib/shortcuts';
 import { useCopied } from '../lib/use-copied';
 import {
   copyImage,
@@ -20,6 +22,7 @@ import {
 import { describeElement, elementAt, elementsByLine } from './diagram-target';
 import { downloadPng, downloadSvg, svgSize } from './export';
 import styles from './Preview.module.css';
+import { presenting, startPresenting, stopPresenting } from './present';
 import { scrollIntoCanvas } from './scroll';
 import { findSourceSpot } from './source-line';
 import { clampZoom, fitZoom, manualZoom, nextStep, zoomMode } from './zoom';
@@ -27,6 +30,10 @@ import { clampZoom, fitZoom, manualZoom, nextStep, zoomMode } from './zoom';
 const CANVAS_PADDING = 16;
 /** A press that moves less than this is a click, not a pan. */
 const CLICK_DISTANCE = 4;
+/** Presenting: small diagrams are enlarged up to this. */
+const MAX_PRESENT_ZOOM = 3;
+/** Presenting: controls and pointer hide after this long without moving. */
+const IDLE_MS = 2000;
 
 function StatusText() {
   const s = status.value;
@@ -104,6 +111,22 @@ function CopyImageButton() {
   );
 }
 
+function PresentButton() {
+  const on = presenting.value;
+  const keys = keyLabel(PRESENT.keys[0] ?? []);
+  return (
+    <button
+      type="button"
+      class={styles.button}
+      disabled={!on && !svg.value}
+      title={on ? 'Back to the editor (Esc)' : `Only the diagram (${keys})`}
+      onClick={on ? stopPresenting : startPresenting}
+    >
+      {on ? 'Exit' : 'Present'}
+    </button>
+  );
+}
+
 function Toolbar({ zoom }: { zoom: number }) {
   const current = svg.value;
   return (
@@ -163,7 +186,7 @@ function Toolbar({ zoom }: { zoom: number }) {
           1:1
         </button>
       </fieldset>
-      <fieldset class={styles.group}>
+      <fieldset class={styles.group} data-export>
         <legend class={styles.srOnly}>Export</legend>
         {canCopyImage() && <CopyImageButton />}
         <button
@@ -185,6 +208,7 @@ function Toolbar({ zoom }: { zoom: number }) {
           PNG
         </button>
       </fieldset>
+      <PresentButton />
     </div>
   );
 }
@@ -204,11 +228,41 @@ export function Preview() {
   const size = svgSize(shown);
   const zoom =
     zoomMode.value === 'fit'
-      ? fitZoom(size, {
-          width: Math.max(1, available.width - 2 * CANVAS_PADDING),
-          height: Math.max(1, available.height - 2 * CANVAS_PADDING),
-        })
+      ? fitZoom(
+          size,
+          {
+            width: Math.max(1, available.width - 2 * CANVAS_PADDING),
+            height: Math.max(1, available.height - 2 * CANVAS_PADDING),
+          },
+          presenting.value ? MAX_PRESENT_ZOOM : 1,
+        )
       : manualZoom.value;
+
+  const present = presenting.value;
+  const [idle, setIdle] = useState(false);
+  useEffect(() => {
+    setIdle(false);
+    if (!present) {
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout>;
+    const wake = () => {
+      setIdle(false);
+      clearTimeout(timer);
+      timer = setTimeout(() => setIdle(true), IDLE_MS);
+    };
+    wake();
+    const events = ['pointermove', 'pointerdown', 'keydown'] as const;
+    for (const name of events) {
+      window.addEventListener(name, wake);
+    }
+    return () => {
+      clearTimeout(timer);
+      for (const name of events) {
+        window.removeEventListener(name, wake);
+      }
+    };
+  }, [present]);
 
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
@@ -332,6 +386,9 @@ export function Preview() {
 
   /** The element at a point that leads to a source line, and that line. */
   const targetAt = (x: number, y: number) => {
+    if (presenting.peek()) {
+      return null; // the editor is hidden
+    }
     const element = paper.current && elementAt(paper.current, x, y);
     const spot =
       element &&
@@ -419,7 +476,12 @@ export function Preview() {
   };
 
   return (
-    <section class={styles.preview} aria-label="Diagram preview">
+    <section
+      class={styles.preview}
+      aria-label="Diagram preview"
+      data-presenting={present}
+      data-idle={idle}
+    >
       <Toolbar zoom={zoom} />
       <ErrorBanner />
       <div
