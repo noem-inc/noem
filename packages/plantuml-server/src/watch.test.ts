@@ -1,3 +1,4 @@
+import { type FSWatcher, watch } from 'node:fs';
 import {
   appendFile,
   mkdir,
@@ -10,7 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   createRootWatcher,
@@ -18,7 +19,13 @@ import {
   type WatchEvent,
 } from './watch.js';
 
-// Real file-system events: timings are generous, assertions only look at
+// The real `watch`, which a test can replace for one call.
+vi.mock('node:fs', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs')>();
+  return { ...fs, watch: vi.fn(fs.watch) };
+});
+
+// Real file-system events (except for the flood): timings are generous, assertions only look at
 // what arrived after each step settled.
 const DEBOUNCE = 40;
 const settle = () => new Promise((resolve) => setTimeout(resolve, 400));
@@ -122,18 +129,36 @@ describe('createRootWatcher', () => {
     ).toContain('rescan');
   });
 
-  it('turns a flood into a single rescan', async () => {
-    const flood = await step(() =>
-      Promise.all(
-        Array.from({ length: 200 }, (_, i) =>
-          writeFile(join(root, `f${i}.puml`), 'x'),
-        ),
-      ),
-    );
-    // Events arrive in OS batches: some files may settle one by one before
-    // the cap trips; the burst must end in a rescan, not 200 events.
-    expect(flood.at(-1)).toBe('rescan');
-    expect(flood.length).toBeLessThan(60);
+  it('turns a flood into a single rescan, then reports files again', async () => {
+    // Raw events are sent by hand: with real files, a slow disk spreads them
+    // out and the cap is never reached.
+    let raw: (type: string, filename: string) => void = () => undefined;
+    vi.mocked(watch).mockImplementationOnce(((
+      _path: string,
+      _options: object,
+      listener: typeof raw,
+    ) => {
+      raw = listener;
+      return { on: vi.fn(), close: vi.fn() } as unknown as FSWatcher;
+    }) as unknown as typeof watch);
+    const flooded = createRootWatcher(root, {
+      debounceMs: DEBOUNCE,
+      maxPending: 50,
+    });
+    const got: WatchEvent[] = [];
+    flooded.subscribe((event) => got.push(event));
+
+    for (let i = 0; i < 200; i++) {
+      raw('rename', `f${i}.puml`);
+    }
+    await settle();
+    expect(got).toEqual([{ type: 'rescan' }]);
+
+    await writeFile(join(root, 'a.puml'), 'x');
+    raw('change', 'a.puml');
+    await settle();
+    expect(got.slice(1)).toMatchObject([{ type: 'changed', path: 'a.puml' }]);
+    flooded.close();
   });
 
   it('stops with the last subscriber and restarts with the next', async () => {

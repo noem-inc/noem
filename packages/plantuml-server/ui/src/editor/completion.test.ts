@@ -7,7 +7,7 @@ import { plantumlCompletion } from './completion';
 /** Completes at the | in the text. */
 async function complete(text: string, explicit = false) {
   const pos = text.indexOf('|');
-  const doc = text.replace('|', '');
+  const doc = text.slice(0, pos) + text.slice(pos + 1);
   const result = await plantumlCompletion(
     new CompletionContext(EditorState.create({ doc }), pos, explicit),
   );

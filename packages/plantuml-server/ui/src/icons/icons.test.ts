@@ -111,7 +111,7 @@ describe('insertIcon', () => {
   const insert = (text: string, title = 'Lambda') => {
     const at = text.indexOf('|');
     const state = EditorState.create({
-      doc: text.replace('|', ''),
+      doc: text.slice(0, at) + text.slice(at + 1),
       selection: EditorSelection.cursor(at),
     });
     const after = state.update(insertIcon(state, named(title), sources)).state;
