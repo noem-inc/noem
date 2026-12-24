@@ -1,6 +1,6 @@
 import { batch, computed, signal } from '@preact/signals';
 
-import { loadSource, reloadSource, rerender, source } from './document';
+import { loadSource, reloadSource, rerender, source, svg } from './document';
 import { LocalDraftSource } from './documents/local-drafts';
 import { detectServer, type ServerInfo } from './documents/mode';
 import { ServerFileSource } from './documents/server-files';
@@ -12,8 +12,9 @@ import {
   type StoreChange,
 } from './documents/types';
 import { choose } from './lib/choice';
-import { copyText } from './lib/clipboard';
+import { copyPng, copyText } from './lib/clipboard';
 import { persistedSignal } from './lib/persisted';
+import { svgToPng } from './preview/export';
 import { expandIncludes } from './render/expand-includes';
 import { renderedIncludes, setFileLoader } from './render/file-loader';
 import { serverIncludeLoader } from './render/includes';
@@ -206,6 +207,21 @@ export async function copyCode(): Promise<boolean> {
     notice.value = unresolved.length
       ? `Copied, but these lines could not be inlined and were left as they are: ${unresolved.join(', ')}`
       : null;
+    return true;
+  } catch (error) {
+    report(error);
+    return false;
+  }
+}
+
+/** Copies the shown diagram as a PNG. Returns whether it was copied. */
+export async function copyImage(): Promise<boolean> {
+  if (!svg.value) {
+    return false;
+  }
+  try {
+    await copyPng(svgToPng(svg.value));
+    notice.value = null;
     return true;
   } catch (error) {
     report(error);

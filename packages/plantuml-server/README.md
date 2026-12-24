@@ -36,8 +36,9 @@ Ctrl+C stops the server (press it twice to force).
   standard-library include paths, find / replace, and the usual editing
   shortcuts.
 - **Preview**: renders as you type, keeps the last good diagram while the
-  source has an error and links to the failing line; zoom, pan, fit and
-  download as SVG or PNG.
+  source has an error and links to the failing line; zoom, pan, fit, copy as
+  an image, and download as SVG or PNG. (Browsers only allow copying images
+  on `localhost` or HTTPS; the button is hidden elsewhere.)
 - **Copy code**: copies the editor's text (unsaved edits too) with local
   includes and themes inlined, so it renders in any PlantUML editor.
   Standard-library and URL includes are kept as they are.

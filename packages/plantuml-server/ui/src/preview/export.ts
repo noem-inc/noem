@@ -31,11 +31,7 @@ export function downloadSvg(svg: string, name: string): void {
 const MAX_CANVAS_SIDE = 8192;
 
 /** Rasterize at `scale` (default 2x for sharp text), on white. */
-export async function downloadPng(
-  svg: string,
-  name: string,
-  scale = 2,
-): Promise<void> {
+export async function svgToPng(svg: string, scale = 2): Promise<Blob> {
   const { width, height } = svgSize(svg);
   const factor = Math.min(scale, MAX_CANVAS_SIDE / Math.max(width, height));
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
@@ -59,8 +55,12 @@ export async function downloadPng(
     if (!blob) {
       throw new Error('PNG encoding failed');
     }
-    saveBlob(blob, `${name}.png`);
+    return blob;
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+export async function downloadPng(svg: string, name: string): Promise<void> {
+  saveBlob(await svgToPng(svg), `${name}.png`);
 }

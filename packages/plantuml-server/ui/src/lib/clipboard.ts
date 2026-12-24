@@ -27,6 +27,29 @@ export async function copyText(text: Promise<string>): Promise<void> {
   copyWithSelection(value);
 }
 
+/**
+ * Whether images can be copied. Not on plain http other than localhost
+ * (`--host 0.0.0.0`), and unlike text there is no older way to fall back to.
+ */
+export function canCopyImage(): boolean {
+  return (
+    !!(navigator.clipboard as Clipboard | undefined) &&
+    typeof ClipboardItem !== 'undefined'
+  );
+}
+
+/** Copies a PNG that may still be encoding; call it like `copyText`. */
+export async function copyPng(png: Promise<Blob>): Promise<void> {
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+  } catch {
+    // No support for promised content: retry with the finished image. If
+    // encoding was what failed, this throws the actual reason.
+    const blob = await png;
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+  }
+}
+
 function copyWithSelection(value: string): void {
   const focused = document.activeElement;
   const area = document.createElement('textarea');

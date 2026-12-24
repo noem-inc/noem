@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 import { errorSvg, rendering, revealLine, status, svg } from '../document';
-import { diagramName } from '../workspace';
+import { canCopyImage } from '../lib/clipboard';
+import { useCopied } from '../lib/use-copied';
+import { copyImage, diagramName } from '../workspace';
 import { downloadPng, downloadSvg, svgSize } from './export';
 import styles from './Preview.module.css';
 import { clampZoom, fitZoom, manualZoom, nextStep, zoomMode } from './zoom';
@@ -52,6 +54,25 @@ function ErrorBanner() {
         </button>
       )}
     </div>
+  );
+}
+
+function CopyImageButton() {
+  const { copied, show } = useCopied();
+  return (
+    <button
+      type="button"
+      class={styles.button}
+      disabled={!svg.value}
+      title="Copy the diagram as a PNG image (2x)"
+      onClick={async () => {
+        if (await copyImage()) {
+          show();
+        }
+      }}
+    >
+      <span aria-live="polite">{copied ? 'Copied' : 'Copy image'}</span>
+    </button>
   );
 }
 
@@ -115,7 +136,8 @@ function Toolbar({ zoom }: { zoom: number }) {
         </button>
       </fieldset>
       <fieldset class={styles.group}>
-        <legend class={styles.srOnly}>Download</legend>
+        <legend class={styles.srOnly}>Export</legend>
+        {canCopyImage() && <CopyImageButton />}
         <button
           type="button"
           class={styles.button}
