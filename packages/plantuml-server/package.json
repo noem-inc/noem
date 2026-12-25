@@ -61,7 +61,7 @@
     "@codemirror/language": "^6.13.1",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.3",
-    "@hono/node-server": "^2.1.11",
+    "@hono/node-server": "^2.1.13",
     "@lezer/highlight": "^1.2.5",
     "@plantuml/core": "^1.2026.10",
     "@preact/preset-vite": "^2.10.6",
@@ -70,11 +70,11 @@
     "@vitest/coverage-v8": "catalog:",
     "@viz-js/viz": "^3.32.0",
     "codemirror": "^6.0.2",
-    "hono": "^5.0.2",
+    "hono": "^5.0.3",
     "preact": "^11.3.0",
     "tsup": "catalog:",
     "typescript": "catalog:",
-    "vite": "^8.0.16",
+    "vite": "^8.4.4",
     "vitest": "catalog:"
   },
   "engines": {
